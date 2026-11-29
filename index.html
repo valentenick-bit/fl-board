@@ -6480,7 +6480,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1902;
+    window.BOARD_VER = 1903;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -7893,7 +7893,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
     window.paintLandReport = paintLandReport;
 
     function paintQuakeMap(el, lat, lon) {
-      var loading = '<!DOCTYPE html><html><body style="margin:0;background:#1a1a2e;color:#fff;font:14px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh">Loading quakes…</body></html>';
+      var loading = '<!DOCTYPE html><html><body style="margin:0;background:#1a1a2e;color:#fff;font:14px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh">Loading map…</body></html>';
       el.srcdoc = loading;
       fetch("https://commons.valente-nick.workers.dev/quake")
         .then(function(r) { return r.json(); })
@@ -7902,27 +7902,23 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
             var coords = f.geometry && f.geometry.coordinates;
             if (!coords) return false;
             var d = Math.sqrt(Math.pow(coords[1]-lat,2) + Math.pow(coords[0]-lon,2));
-            return d < 5;
-          }).slice(0, 20);
-          var html = '<!DOCTYPE html><html><head><style>body{margin:0;background:#1a1a2e;color:#fff;font:13px sans-serif;padding:12px}</style></head><body>';
-          if (!quakes.length) {
-            html += '<div style="text-align:center;padding:40px;color:#aaa">No quakes within ~300 miles this week</div>';
-          } else {
-            html += '<div style="font-weight:700;margin-bottom:8px">Recent quakes near pin</div>';
-            quakes.forEach(function(q) {
-              var p = q.properties || {};
-              var mag = p.mag || 0;
-              var place = p.place || "Unknown";
-              var time = new Date(p.time).toLocaleDateString();
-              var color = mag >= 5 ? "#e74c3c" : mag >= 4 ? "#f39c12" : "#3498db";
-              html += '<div style="padding:6px 0;border-bottom:1px solid #333"><span style="color:'+color+';font-weight:700">M'+mag.toFixed(1)+'</span> '+place+' <span style="color:#888">'+time+'</span></div>';
-            });
-          }
+            return d < 8;
+          }).slice(0, 50);
+          var markers = quakes.map(function(q) {
+            var c = q.geometry.coordinates;
+            var p = q.properties || {};
+            var mag = p.mag || 0;
+            var color = mag >= 5 ? "red" : mag >= 4 ? "orange" : "blue";
+            return "&markers=color:" + color + "%7C" + c[1].toFixed(4) + "," + c[0].toFixed(4);
+          }).join("");
+          var mapUrl = "https://maps.googleapis.com/maps/api/staticmap?center=" + lat + "," + lon + "&zoom=6&size=600x400&maptype=terrain" + markers + "&key=AIzaSyB41DRUbKWJHPxaFjMAwdrzWzbVKartNGg";
+          var html = '<!DOCTYPE html><html><head><style>body{margin:0;background:#1a1a2e}img{width:100%;height:100%;object-fit:cover}</style></head><body>';
+          html += '<img src="' + mapUrl + '" alt="Quake map">';
           html += '</body></html>';
           el.srcdoc = html;
         })
         .catch(function() {
-          el.srcdoc = '<!DOCTYPE html><html><body style="margin:0;background:#1a1a2e;color:#aaa;font:14px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh">Quake feed unavailable</body></html>';
+          el.srcdoc = '<!DOCTYPE html><html><body style="margin:0;background:#1a1a2e;color:#aaa;font:14px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh">Map unavailable</body></html>';
         });
     }
     function showLandMap(id) {
