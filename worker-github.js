@@ -282,6 +282,19 @@ export default {
       }
     }
 
+    if (url.pathname === "/quake") {
+      const hdr = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" };
+      try {
+        const r = await fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson", {
+          headers: { "User-Agent": "CommonsBoard/1.0", Accept: "application/geo+json" },
+          cf: { cacheTtl: 60 }
+        });
+        return new Response(await r.text(), { status: r.ok ? 200 : r.status, headers: hdr });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: String(e && e.message || e) }), { status: 502, headers: hdr });
+      }
+    }
+
     if (url.pathname === "/ics") {
       const id = url.searchParams.get("c") === "eng" ? ENG : BW;
       const src = "https://calendar.google.com/calendar/ical/" + encodeURIComponent(id) + "/public/basic.ics";
