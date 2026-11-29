@@ -6480,7 +6480,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1903;
+    window.BOARD_VER = 1904;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -7893,33 +7893,15 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
     window.paintLandReport = paintLandReport;
 
     function paintQuakeMap(el, lat, lon) {
-      var loading = '<!DOCTYPE html><html><body style="margin:0;background:#1a1a2e;color:#fff;font:14px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh">Loading map…</body></html>';
-      el.srcdoc = loading;
-      fetch("https://commons.valente-nick.workers.dev/quake")
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          var quakes = (data.features || []).filter(function(f) {
-            var coords = f.geometry && f.geometry.coordinates;
-            if (!coords) return false;
-            var d = Math.sqrt(Math.pow(coords[1]-lat,2) + Math.pow(coords[0]-lon,2));
-            return d < 8;
-          }).slice(0, 50);
-          var markers = quakes.map(function(q) {
-            var c = q.geometry.coordinates;
-            var p = q.properties || {};
-            var mag = p.mag || 0;
-            var color = mag >= 5 ? "red" : mag >= 4 ? "orange" : "blue";
-            return "&markers=color:" + color + "%7C" + c[1].toFixed(4) + "," + c[0].toFixed(4);
-          }).join("");
-          var mapUrl = "https://maps.googleapis.com/maps/api/staticmap?center=" + lat + "," + lon + "&zoom=6&size=600x400&maptype=terrain" + markers + "&key=AIzaSyB41DRUbKWJHPxaFjMAwdrzWzbVKartNGg";
-          var html = '<!DOCTYPE html><html><head><style>body{margin:0;background:#1a1a2e}img{width:100%;height:100%;object-fit:cover}</style></head><body>';
-          html += '<img src="' + mapUrl + '" alt="Quake map">';
-          html += '</body></html>';
-          el.srcdoc = html;
-        })
-        .catch(function() {
-          el.srcdoc = '<!DOCTYPE html><html><body style="margin:0;background:#1a1a2e;color:#aaa;font:14px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh">Map unavailable</body></html>';
-        });
+      var html = '<!DOCTYPE html><html><head><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script><style>body{margin:0}#map{width:100%;height:100vh}</style></head><body><div id="map"></div><script>';
+      html += 'var map=L.map("map").setView([' + lat + ',' + lon + '],6);';
+      html += 'L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"OSM"}).addTo(map);';
+      html += 'L.circleMarker([' + lat + ',' + lon + '],{radius:8,color:"#fff",fillColor:"#2ecc71",fillOpacity:1}).addTo(map).bindPopup("Home pin");';
+      html += 'fetch("https://commons.valente-nick.workers.dev/quake").then(function(r){return r.json()}).then(function(data){';
+      html += '(data.features||[]).forEach(function(f){var c=f.geometry&&f.geometry.coordinates;if(!c)return;var p=f.properties||{};var mag=p.mag||0;var color=mag>=5?"#e74c3c":mag>=4?"#f39c12":"#3498db";';
+      html += 'L.circleMarker([c[1],c[0]],{radius:Math.max(4,mag*2),color:color,fillColor:color,fillOpacity:0.7}).addTo(map).bindPopup("M"+mag.toFixed(1)+" "+(p.place||""));});});';
+      html += '<\/script></body></html>';
+      el.srcdoc = html;
     }
     function showLandMap(id) {
       var views = {
