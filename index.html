@@ -6479,7 +6479,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1896;
+    window.BOARD_VER = 1897;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -7890,6 +7890,39 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       if (typeof noteFeed === "function") noteFeed("land-call", true, verdict);
     }
     window.paintLandReport = paintLandReport;
+
+    function paintQuakeMap(el, lat, lon) {
+      el.innerHTML = '<div style="width:100%;height:100%;background:#1a1a2e;display:flex;align-items:center;justify-content:center;color:#fff;font:14px sans-serif">Loading quakes…</div>';
+      fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson")
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          var quakes = (data.features || []).filter(function(f) {
+            var coords = f.geometry && f.geometry.coordinates;
+            if (!coords) return false;
+            var d = Math.sqrt(Math.pow(coords[1]-lat,2) + Math.pow(coords[0]-lon,2));
+            return d < 5;
+          }).slice(0, 20);
+          if (!quakes.length) {
+            el.innerHTML = '<div style="width:100%;height:100%;background:#1a1a2e;display:flex;align-items:center;justify-content:center;color:#aaa;font:14px sans-serif">No quakes within ~300 miles this week</div>';
+            return;
+          }
+          var html = '<div style="width:100%;height:100%;background:#1a1a2e;color:#fff;font:13px sans-serif;padding:12px;overflow:auto">';
+          html += '<div style="font-weight:700;margin-bottom:8px">Recent quakes near pin</div>';
+          quakes.forEach(function(q) {
+            var p = q.properties || {};
+            var mag = p.mag || 0;
+            var place = p.place || "Unknown";
+            var time = new Date(p.time).toLocaleDateString();
+            var color = mag >= 5 ? "#e74c3c" : mag >= 4 ? "#f39c12" : "#3498db";
+            html += '<div style="padding:6px 0;border-bottom:1px solid #333"><span style="color:'+color+';font-weight:700">M'+mag.toFixed(1)+'</span> '+place+' <span style="color:#888">'+time+'</span></div>';
+          });
+          html += '</div>';
+          el.innerHTML = html;
+        })
+        .catch(function() {
+          el.innerHTML = '<div style="width:100%;height:100%;background:#1a1a2e;display:flex;align-items:center;justify-content:center;color:#aaa;font:14px sans-serif">Quake feed unavailable</div>';
+        });
+    }
     function showLandMap(id) {
       var views = {
         traffic: { label: "Traffic", kind: "traffic" },
@@ -7898,7 +7931,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         smoke: { label: "Smoke", kind: "smoke", url: "" },
         rain: { label: "Rain", kind: "iframe", url: typeof homeWindyEmbed === "function" ? homeWindyEmbed("rain") : "" },
         drought: { label: "Drought", kind: "iframe", url: "https://droughtmonitor.unl.edu/data/png/current/current_usdm.png?" + "t" },
-        quake: { label: "Quake", kind: "iframe", url: "https://earthquake.usgs.gov/earthquakes/map/?extent=" + (homeLat()-2) + "," + (homeLon()-2) + "&extent=" + (homeLat()+2) + "," + (homeLon()+2) + "&listOnlyShown=true&timeZone=utc" },
+        quake: { label: "Quake", kind: "quake", url: "" },
         rivers: { label: "Rivers", kind: "iframe", url: "https://water.weather.gov/ahps/" }
       };
       if (!views[id]) id = "traffic";
@@ -7920,6 +7953,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         else { hide(g); show(traf); if (typeof applyLocalMaps === "function") applyLocalMaps(); }
       } else {
         hide(g); hide(traf); show(extra);
+        if (id === "quake" && extra) { paintQuakeMap(extra, homeLat(), homeLon()); return; }
         if (id === "smoke" && extra && typeof paintSmokeMap === "function") { paintSmokeMap(extra, homeLat(), homeLon()); return; }
         if (id === "drought" && extra) { extra.src = "https://droughtmonitor.unl.edu/data/png/current/current_usdm.png?t=" + Date.now(); extra.setAttribute("data-src", extra.src); return; }
         if (extra && v.url && extra.getAttribute("data-src") !== v.url) {
