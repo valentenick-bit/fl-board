@@ -6480,7 +6480,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1916;
+    window.BOARD_VER = 1917;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -16298,21 +16298,10 @@ function paintObservatories() { paintObsTable(); }
             var place = (best.properties && best.properties.place) || "";
             var coords = (best.geometry && best.geometry.coordinates) || [];
             var mi = (coords.length >= 2) ? Math.round(milesBetween(homeLat(), homeLon(), coords[1], coords[0])) : "";
-            var on = mag >= 1.5 && mi !== "" && mi <= 185;
-            var line = "M" + mag + (mi !== "" ? " · " + mi + " mi" : "") + (place ? " · " + place : "");
-            if (typeof showWxStrip === "function") showWxStrip("wx-quake", on, on ? ("Quake " + line + ".") : "");
-            if (card) { card.classList.toggle("on", !!on); card.hidden = !on; }
-            if (el) el.textContent = on ? line : ("Closest: " + line);
-            if (typeof noteFeed === "function") noteFeed("live-quake", true, line);
-            var felt = best.properties || {};
-            var depth = coords.length >= 3 ? Math.round(coords[2] * 0.621371) : null;
-            var reports = felt.felt || 0;
-            var cdi = felt.cdi;
             var qTime = (best.properties && best.properties.time) || 0;
             var ageMs = qTime ? (Date.now() - qTime) : Infinity;
             var within24 = ageMs < 24 * 3600000;
-            var close = within24 && mi !== "" && ((mag >= 1.5 && mi <= 80) || (mag >= 2.5 && mi <= 120) || (mag >= 3 && mi <= 180) || (mag >= 4 && mi <= 220));
-            var felt = reports > 0 || (cdi && cdi >= 2);
+            var on = within24 && mag >= 1.5 && mi !== "" && mi <= 185;
             var qWhen = "";
             if (qTime) {
               var qd = new Date(qTime);
@@ -16322,6 +16311,17 @@ function paintObservatories() { paintObsTable(); }
               qh = qh % 12 || 12;
               qWhen = " · " + (qd.getMonth()+1) + "/" + qd.getDate() + " " + qh + ":" + qm + qap;
             }
+            var line = "M" + mag + (mi !== "" ? " · " + mi + " mi" : "") + qWhen + (place ? " · " + place : "");
+            if (typeof showWxStrip === "function") showWxStrip("wx-quake", on, on ? ("Quake " + line + ".") : "");
+            if (card) { card.classList.toggle("on", !!on); card.hidden = !on; }
+            if (el) el.textContent = on ? line : ("Closest: " + line);
+            if (typeof noteFeed === "function") noteFeed("live-quake", true, line);
+            var felt = best.properties || {};
+            var depth = coords.length >= 3 ? Math.round(coords[2] * 0.621371) : null;
+            var reports = felt.felt || 0;
+            var cdi = felt.cdi;
+            var close = within24 && mi !== "" && ((mag >= 1.5 && mi <= 80) || (mag >= 2.5 && mi <= 120) || (mag >= 3 && mi <= 180) || (mag >= 4 && mi <= 220));
+            var felt = reports > 0 || (cdi && cdi >= 2);
             window.__quakeFelt = close ? {
               on: true,
               title: "M" + mag + (felt ? " felt near the house." : " near the house."),
