@@ -16309,17 +16309,18 @@ function paintObservatories() { paintObsTable(); }
             var reports = felt.felt || 0;
             var cdi = felt.cdi;
             var qTime = (best.properties && best.properties.time) || 0;
-            var within24 = qTime && (Date.now() - qTime) < 24 * 3600000;
+            var ageMs = qTime ? (Date.now() - qTime) : Infinity;
+            var within24 = ageMs < 24 * 3600000;
             var close = within24 && mi !== "" && ((mag >= 1.5 && mi <= 80) || (mag >= 2.5 && mi <= 120) || (mag >= 3 && mi <= 180) || (mag >= 4 && mi <= 220));
             var felt = reports > 0 || (cdi && cdi >= 2);
             var qWhen = "";
             if (qTime) {
-              var qDate = new Date(qTime);
-              var qHours = qDate.getHours();
-              var qMin = String(qDate.getMinutes()).padStart(2, "0");
-              var qAmPm = qHours >= 12 ? "pm" : "am";
-              qHours = qHours % 12 || 12;
-              qWhen = " · " + (qDate.getMonth() + 1) + "/" + qDate.getDate() + " " + qHours + ":" + qMin + qAmPm;
+              var qd = new Date(qTime);
+              var qh = qd.getHours();
+              var qm = String(qd.getMinutes()).padStart(2, "0");
+              var qap = qh >= 12 ? "pm" : "am";
+              qh = qh % 12 || 12;
+              qWhen = " · " + (qd.getMonth()+1) + "/" + qd.getDate() + " " + qh + ":" + qm + qap;
             }
             window.__quakeFelt = close ? {
               on: true,
