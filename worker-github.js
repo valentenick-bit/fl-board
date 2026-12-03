@@ -570,6 +570,34 @@ export default {
       return new Response(JSON.stringify({ ac: [], tried: tried }), { status: 200, headers: hdr });
     }
 
+    if (url.pathname === "/fa-times") {
+      const hdr = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" };
+      const call = String(url.searchParams.get("call") || "").replace(/\s+/g, "").toUpperCase();
+      if (!call) return new Response(JSON.stringify({ found: false }), { status: 200, headers: hdr });
+      try {
+        const faUrl = "https://www.flightaware.com/live/flight/" + encodeURIComponent(call);
+        const r = await fetch(faUrl, {
+          headers: { "User-Agent": "Mozilla/5.0 Commons/1.0", Accept: "text/html" },
+          cf: { cacheTtl: 60, cacheEverything: false }
+        });
+        if (!r.ok) return new Response(JSON.stringify({ found: false }), { status: 200, headers: hdr });
+        const html = await r.text();
+        const origin = (html.match(/origin[^>]*>([A-Z]{3,4})</i) || [])[1] || "";
+        const dest = (html.match(/destination[^>]*>([A-Z]{3,4})</i) || [])[1] || "";
+        const phase = (html.match(/status[^>]*>([^<]+)</i) || [])[1] || "";
+        const depMatch = html.match(/departure[^>]*>([^<]+)</i);
+        const arrMatch = html.match(/arrival[^>]*>([^<]+)</i);
+        const dep = depMatch ? Date.parse(depMatch[1]) : null;
+        const arr = arrMatch ? Date.parse(arrMatch[1]) : null;
+        const originCity = (html.match(/origin[^>]*>[^<]*<\/[^>]*>[^>]*>([^<]+)/i) || [])[1] || origin;
+        const destCity = (html.match(/destination[^>]*>[^<]*<\/[^>]*>[^>]*>([^<]+)/i) || [])[1] || dest;
+        const found = !!(origin && dest && origin !== dest);
+        return new Response(JSON.stringify({ found: found, origin: origin, dest: dest, originCity: originCity.trim(), destCity: destCity.trim(), dep: dep, arr: arr, phase: phase.trim(), depDelay: null, arrDelay: null }), { status: 200, headers: hdr });
+      } catch (e) {
+        return new Response(JSON.stringify({ found: false }), { status: 200, headers: hdr });
+      }
+    }
+
     const raw = asRaw(SOURCE);
     if (raw.indexOf("http") !== 0) {
       return new Response("Set SOURCE to the GitHub Raw URL of index.html.", { status: 500 });
