@@ -6480,7 +6480,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1914;
+    window.BOARD_VER = 1915;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -23626,7 +23626,13 @@ function paint() {
           __commSeenImgs[u] = true;
           seen[key] = true;
           return true;
-        }).slice(0, 4);
+        });
+        // if all images are from the same S3 froala path, keep only the first (TownSq duplicate attachments)
+        if (imgs.length > 1) {
+          var froala = imgs.filter(function (u) { return String(u).indexOf("froala") !== -1; });
+          if (froala.length === imgs.length) imgs = imgs.slice(0, 1);
+        }
+        imgs = imgs.slice(0, 4);
         var thumbHtml = "";
         var galleryHtml = "";
         if (imgs.length === 1) {
