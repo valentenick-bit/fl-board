@@ -536,6 +536,28 @@ export default {
 
     if (url.pathname === "/adsb") {
       const hdr = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" };
+      const lat = url.searchParams.get("lat");
+      const lon = url.searchParams.get("lon");
+      const dist = url.searchParams.get("dist") || "100";
+      if (lat && lon) {
+        const srcs = [
+          "https://opendata.adsb.fi/api/v2/lat/" + Number(lat).toFixed(2) + "/lon/" + Number(lon).toFixed(2) + "/dist/" + dist,
+          "https://api.adsb.lol/v2/lat/" + Number(lat).toFixed(2) + "/lon/" + Number(lon).toFixed(2) + "/dist/" + dist
+        ];
+        for (const src of srcs) {
+          try {
+            const r = await fetch(src, {
+              headers: { "User-Agent": "Mozilla/5.0 Commons/1.0", Accept: "application/json" },
+              cf: { cacheTtl: 15, cacheEverything: false }
+            });
+            if (!r.ok) continue;
+            const d = await r.json();
+            const ac = (d && (d.ac || d.aircraft)) || [];
+            if (ac.length) return new Response(JSON.stringify({ ac: ac }), { status: 200, headers: hdr });
+          } catch (e) {}
+        }
+        return new Response(JSON.stringify({ ac: [] }), { status: 200, headers: hdr });
+      }
       const call = String(url.searchParams.get("c") || "").replace(/\s+/g, "").toUpperCase();
       const hexQ = String(url.searchParams.get("hex") || "").replace(/\s+/g, "").toLowerCase();
       const known = { MXY537: "a25b66", MX537: "a25b66" };
