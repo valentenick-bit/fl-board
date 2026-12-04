@@ -604,12 +604,12 @@ export default {
         });
         if (!r.ok) return new Response(JSON.stringify({ found: false }), { status: 200, headers: hdr });
         const html = await r.text();
-        const originMatch = html.match(/"origin":\{[^}]*"iata":"([A-Z]{3})"[^}]*"friendlyLocation":"([^"]+)"/);
-        const destMatch = html.match(/"destination":\{[^}]*"iata":"([A-Z]{3})"[^}]*"friendlyLocation":"([^"]+)"/);
-        const origin = originMatch ? originMatch[1] : "";
-        const dest = destMatch ? destMatch[1] : "";
-        const originCity = originMatch ? originMatch[2] : origin;
-        const destCity = destMatch ? destMatch[2] : dest;
+        const originIata = (html.match(/"origin":\{[^}]*"iata":"([A-Z]{3})"/) || [])[1] || "";
+        const destIata = (html.match(/"destination":\{[^}]*"iata":"([A-Z]{3})"/) || [])[1] || "";
+        const originCity = (html.match(/"origin":\{[^}]*"friendlyLocation":"([^"]+)"/) || [])[1] || originIata;
+        const destCity = (html.match(/"destination":\{[^}]*"friendlyLocation":"([^"]+)"/) || [])[1] || destIata;
+        const origin = originIata;
+        const dest = destIata;
         const phaseMatch = html.match(/FP_Enroute_And_On_Time|FP_Departing_Soon|FP_Landed_Ago|FP_Arrived_At|FP_Taxiing/);
         const phase = phaseMatch ? phaseMatch[0].replace("FP_", "").replace(/_/g, " ") : "";
         const found = !!(origin && dest && origin !== dest);
