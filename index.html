@@ -6480,7 +6480,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1919;
+    window.BOARD_VER = 1918;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -21328,6 +21328,7 @@ function paintObservatories() { paintObsTable(); }
           return {
             call: (a.flight || a.r || "").trim() || "—",
             airline: airName(a.flight || a.r || ""),
+            type: a.t || a.type || "—",
             dir: inbound ? "Arr" : "Dep",
             arr: inbound ? fmtTime(eta) : "—",
             dep: inbound ? "—" : fmtTime(depEst),
@@ -21389,7 +21390,7 @@ function paintObservatories() { paintObsTable(); }
             var tb = b.dest === apCode ? (b.arr || 0) : (b.dep || 0);
             return ta - tb;
           });
-          var th2 = "<tr><th>Airline</th><th>Flight</th><th>Route</th><th>City</th><th>Phase</th><th>Status</th><th>Dep</th><th>Arr</th><th>Alt (" + altUnit + ")</th><th>Spd (" + spdUnit + ")</th><th>Hdg</th></tr>";
+          var th2 = "<tr><th>Airline</th><th>Flight</th><th>Type</th><th>Route</th><th>City</th><th>Phase</th><th>Status</th><th>Dep</th><th>Arr</th><th>Alt (" + altUnit + ")</th><th>Spd (" + spdUnit + ")</th><th>Hdg</th></tr>";
           var tr2 = show.map(function (m, i) {
             var fa = "https://www.flightaware.com/live/flight/" + encodeURIComponent(m.call);
             var adsb = "https://globe.adsbexchange.com/?callsign=" + encodeURIComponent(m.call);
@@ -21405,7 +21406,7 @@ function paintObservatories() { paintObsTable(); }
               else { status = "On time"; statusColor = "#1e8449"; }
             }
             var phase = m.phase || "—";
-            return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + fmtTime(m.dep) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd ? m.spd : "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
+            return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + (m.type || "—") + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + fmtTime(m.dep) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd ? m.spd : "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
               "<tr class=\"ac-detail\" id=\"ac-d-" + i + "\" hidden><td colspan=\"10\" style=\"font-size:13px;padding:8px 6px;background:rgba(42,157,143,.06)\">" +
               m.origin + " → " + m.dest + " · " + Math.round(m.dist) + " mi · <a href=\"" + fa + "\" target=\"_blank\" rel=\"noopener\">FlightAware</a> · <a href=\"" + adsb + "\" target=\"_blank\" rel=\"noopener\">ADS-B</a></td></tr>";
           }).join("");
@@ -21450,6 +21451,7 @@ function paintObservatories() { paintObsTable(); }
               matched.push({
                 call: r.call,
                 airline: r.airline,
+                type: r.type || "—",
                 origin: useFa ? origin : (r.dir === "Arr" ? "" : apCode),
                 originCity: useFa ? (fa.originCity || origin) : "",
                 dest: useFa ? dest : (r.dir === "Dep" ? "" : apCode),
@@ -21495,7 +21497,7 @@ function paintObservatories() { paintObsTable(); }
         if (!ms || isNaN(ms)) return "—";
         return new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
       }
-      var th = "<tr><th>Airline</th><th>Flight</th><th>Route</th><th>City</th><th>Phase</th><th>Status</th><th>Dep</th><th>Arr</th><th>Alt</th><th>Spd</th><th>Hdg</th></tr>";
+      var th = "<tr><th>Airline</th><th>Flight</th><th>Type</th><th>Route</th><th>City</th><th>Phase</th><th>Status</th><th>Dep</th><th>Arr</th><th>Alt</th><th>Spd</th><th>Hdg</th></tr>";
       var tr = show.map(function (m, i) {
         var type = m.dest === apCode ? "Arr" : "Dep";
         var city = type === "Arr" ? (m.originCity || m.origin) : (m.destCity || m.dest);
@@ -21509,7 +21511,7 @@ function paintObservatories() { paintObsTable(); }
         }
         var phase = m.phase || "—";
         var fa = "https://www.flightaware.com/live/flight/" + encodeURIComponent(m.call);
-        return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + fmtTime(m.dep) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd || "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
+        return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + (m.type || "—") + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + fmtTime(m.dep) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd || "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
           "<tr class=\"ac-detail\" id=\"ac-d-" + i + "\" hidden><td colspan=\"11\" style=\"font-size:13px;padding:8px 6px;background:rgba(42,157,143,.06)\">" + m.origin + " → " + m.dest + " · <a href=\"" + fa + "\" target=\"_blank\" rel=\"noopener\">FlightAware</a></td></tr>";
       }).join("");
       body.innerHTML = "<table class=\"ap-board\">" + th + tr + "</table>";
