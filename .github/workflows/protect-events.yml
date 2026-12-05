@@ -1,0 +1,54 @@
+name: Protect events files
+on:
+  push:
+    paths:
+      - events-06074.json
+      - events-34223.json
+    branches:
+      - main
+permissions:
+  contents: write
+jobs:
+  protect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Check and restore if wiped
+        run: |
+          python3 << 'PY2'
+          import json, subprocess, os
+          
+          def count_events(filename):
+              try:
+                  with open(filename) as f:
+                      data = json.load(f)
+                  return len(data.get('events', []))
+              except:
+                  return 0
+          
+          def get_prev_count(filename):
+              try:
+                  result = subprocess.run(['git', 'show', f'HEAD~1:{filename}'], capture_output=True, text=True)
+                  if result.returncode == 0:
+                      data = json.loads(result.stdout)
+                      return len(data.get('events', []))
+              except:
+                  pass
+              return 0
+          
+          for fname in ['events-06074.json', 'events-34223.json']:
+              current = count_events(fname)
+              prev = get_prev_count(fname)
+              print(f"{fname}: current={current}, prev={prev}")
+              
+              if current < prev and current < 20:
+                  print(f"WIPE DETECTED on {fname}. Restoring from previous commit.")
+                  subprocess.run(['git', 'checkout', 'HEAD~1', '--', fname])
+                  subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'])
+                  subprocess.run(['git', 'config', 'user.email', 'github-actions[bot]@users.noreply.github.com'])
+                  subprocess.run(['git', 'add', fname])
+                  subprocess.run(['git', 'commit', '-m', f'Restore {fname} (was wiped to {current}, had {prev})'])
+                  subprocess.run(['git', 'push'])
+          PY2
