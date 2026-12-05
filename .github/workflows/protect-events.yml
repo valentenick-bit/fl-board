@@ -14,11 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 10
       - name: Check and restore if wiped
         run: |
           python3 << 'PY2'
-          import json, subprocess, os
+          import json, subprocess
           
           def count_events(filename):
               try:
@@ -28,27 +28,33 @@ jobs:
               except:
                   return 0
           
-          def get_prev_count(filename):
-              try:
-                  result = subprocess.run(['git', 'show', f'HEAD~1:{filename}'], capture_output=True, text=True)
-                  if result.returncode == 0:
-                      data = json.loads(result.stdout)
-                      return len(data.get('events', []))
-              except:
-                  pass
-              return 0
+          def get_best_prev(filename):
+              best_count = 0
+              best_commit = None
+              for i in range(1, 10):
+                  try:
+                      result = subprocess.run(['git', 'show', f'HEAD~{i}:{filename}'], capture_output=True, text=True)
+                      if result.returncode == 0:
+                          data = json.loads(result.stdout)
+                          count = len(data.get('events', []))
+                          if count > best_count:
+                              best_count = count
+                              best_commit = f'HEAD~{i}'
+                  except:
+                      pass
+              return best_count, best_commit
           
           for fname in ['events-06074.json', 'events-34223.json']:
               current = count_events(fname)
-              prev = get_prev_count(fname)
-              print(f"{fname}: current={current}, prev={prev}")
+              prev_count, prev_commit = get_best_prev(fname)
+              print(f"{fname}: current={current}, best_prev={prev_count} from {prev_commit}")
               
-              if current < prev and current < 20:
-                  print(f"WIPE DETECTED on {fname}. Restoring from previous commit.")
-                  subprocess.run(['git', 'checkout', 'HEAD~1', '--', fname])
+              if current < 20 and prev_count >= 30:
+                  print(f"WIPE DETECTED on {fname}. Restoring from {prev_commit}.")
+                  subprocess.run(['git', 'checkout', prev_commit, '--', fname])
                   subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'])
                   subprocess.run(['git', 'config', 'user.email', 'github-actions[bot]@users.noreply.github.com'])
                   subprocess.run(['git', 'add', fname])
-                  subprocess.run(['git', 'commit', '-m', f'Restore {fname} (was wiped to {current}, had {prev})'])
+                  subprocess.run(['git', 'commit', '-m', f'Restore {fname} (was wiped to {current}, had {prev_count})'])
                   subprocess.run(['git', 'push'])
           PY2
