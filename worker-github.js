@@ -507,35 +507,61 @@ export default {
       const hdr = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" };
       const lat = Number(url.searchParams.get("lat"));
       const lon = Number(url.searchParams.get("lon"));
-      const miles = Number(url.searchParams.get("miles") || 25);
+      const miles = Math.min(50, Math.max(5, Number(url.searchParams.get("miles") || 25)));
       if (!isFinite(lat) || !isFinite(lon)) return new Response(JSON.stringify({ places: [] }), { headers: hdr });
-      const rad = Math.round(Math.min(25000, miles * 1609.34));
-      const q = "[out:json][timeout:20];(node[amenity=restaurant](around:" + rad + "," + lat + "," + lon + ");node[amenity=fast_food](around:" + rad + "," + lat + "," + lon + "););out body 30;";
+      const rad = Math.round(miles * 1609.34);
+      const q = `[out:json][timeout:40];(node["amenity"~"restaurant|fast_food|cafe|bar|pub|ice_cream|food_court|biergarten"](around:${rad},${lat},${lon});way["amenity"~"restaurant|fast_food|cafe|bar|pub"](around:${rad},${lat},${lon}););out center body 400;`;
       const srcs = [
         "https://overpass.kumi.systems/api/interpreter?data=" + encodeURIComponent(q),
         "https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(q)
       ];
       for (const src of srcs) {
         try {
-          const r = await fetch(src, { headers: { "User-Agent": "Commons/1.0" }, cf: { cacheTtl: 300 } });
+          const r = await fetch(src, { headers: { "User-Agent": "Commons/1.0" }, cf: { cacheTtl: 180 } });
           if (!r.ok) continue;
           const d = await r.json();
           const els = d.elements || [];
-          const places = els.filter(function (el) { return el.tags && el.tags.name; }).slice(0, 20).map(function (el) {
+          const places = els.filter(function (el) { return el.tags && el.tags.name; }).map(function (el) {
+            const la = el.lat || (el.center && el.center.lat);
+            const lo = el.lon || (el.center && el.center.lon);
+            const tags = el.tags || {};
+            const addr = [tags["addr:housenumber"], tags["addr:street"], tags["addr:city"], tags["addr:state"]].filter(Boolean).join(" ");
             return {
-              displayName: { text: el.tags.name },
-              formattedAddress: [el.tags["addr:street"], el.tags["addr:city"]].filter(Boolean).join(", "),
-              shortFormattedAddress: el.tags["addr:city"] || "",
-              rating: null,
-              userRatingCount: 0,
-              location: { latitude: el.lat, longitude: el.lon },
-              types: [el.tags.amenity || "restaurant", el.tags.cuisine || ""]
+              name: tags.name,
+              lat: la,
+              lon: lo,
+              addr: addr || tags["addr:city"] || "",
+              phone: tags.phone || tags["contact:phone"] || "",
+              website: tags.website || tags["contact:website"] || "",
+              types: [tags.amenity || "restaurant"],
+              kind: tags.amenity || "restaurant",
+              cuisine: tags.cuisine || "",
+              displayName: { text: tags.name },
+              formattedAddress: addr,
+              location: { latitude: la, longitude: lo }
             };
-          });
-          if (places.length) return new Response(JSON.stringify({ places: places, via: "osm" }), { headers: hdr });
+          }).filter(function (p) { return p.lat && p.lon; });
+          if (places.length) return new Response(JSON.stringify({ places: places, via: "osm", count: places.length }), { headers: hdr });
         } catch (e) {}
       }
       return new Response(JSON.stringify({ places: [], via: "osm-empty" }), { headers: hdr });
+    }
+
+    if (url.pathname === "/onebite") {
+      const hdr = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" };
+      const lat = url.searchParams.get("lat");
+      const lon = url.searchParams.get("lon");
+      const limit = Math.min(200, Math.max(10, Number(url.searchParams.get("limit") || 100)));
+      if (!lat || !lon) return new Response(JSON.stringify([]), { headers: hdr });
+      try {
+        const src = "https://api.onebite.app/venue?lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lon) + "&limit=" + limit;
+        const r = await fetch(src, { headers: { "User-Agent": "Commons/1.0", Accept: "application/json" }, cf: { cacheTtl: 3600 } });
+        if (!r.ok) return new Response(JSON.stringify([]), { headers: hdr });
+        const data = await r.json();
+        return new Response(JSON.stringify(Array.isArray(data) ? data : []), { headers: hdr });
+      } catch (e) {
+        return new Response(JSON.stringify([]), { headers: hdr });
+      }
     }
 
     if (url.pathname === "/busy") {
