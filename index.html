@@ -6480,7 +6480,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1927;
+    window.BOARD_VER = 1928;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -20937,6 +20937,16 @@ function paintObservatories() { paintObsTable(); }
       if (!row) return;
       var frame = document.getElementById(page + "-map");
       if (!frame) return;
+      // Prefer live pool data for restaurants so lat/lon are present
+      if (page === "eat" && typeof lookupLiveVenue === "function") {
+        var live = lookupLiveVenue(row);
+        if (live) {
+          if (live.lat != null) row.lat = live.lat;
+          if (live.lon != null) row.lon = live.lon;
+          if (live.addr) row.addr = live.addr;
+          if (live.placeId) row.placeId = live.placeId;
+        }
+      }
       var src = typeof venueMapSrc === "function" ? venueMapSrc(row.name, row.addr, row.lat, row.lon, row.placeId) : "";
       if (src) frame.src = src;
       var list = document.getElementById(page === "eat" ? "eat-list" : page === "golf" ? "golf-list" : "ent-list");
@@ -24216,7 +24226,9 @@ function paint() {
         window.__onebiteKey = pinKey;
         window.__onebiteAt = now;
         var miles = Number((getSet() || {}).eventMiles || 25);
-        var offsets = [[0,0]];
+        // grid of offsets to cover the full radius (One Bite API returns limited results per point)
+        var step = 0.15;
+        var offsets = [[0,0], [step,0], [-step,0], [0,step], [0,-step], [step,step], [step,-step], [-step,step], [-step,-step]];
         var seen = {}, all = [];
         var pending = offsets.length;
         offsets.forEach(function (off) {
