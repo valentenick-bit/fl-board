@@ -6480,7 +6480,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1928;
+    window.BOARD_VER = 1929;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -20937,18 +20937,22 @@ function paintObservatories() { paintObsTable(); }
       if (!row) return;
       var frame = document.getElementById(page + "-map");
       if (!frame) return;
-      // Prefer live pool data for restaurants so lat/lon are present
-      if (page === "eat" && typeof lookupLiveVenue === "function") {
+      // Prefer live pool data so lat/lon are present
+      if (typeof lookupLiveVenue === "function") {
         var live = lookupLiveVenue(row);
         if (live) {
-          if (live.lat != null) row.lat = live.lat;
-          if (live.lon != null) row.lon = live.lon;
+          if (live.lat != null && !isNaN(Number(live.lat))) row.lat = live.lat;
+          if (live.lon != null && !isNaN(Number(live.lon))) row.lon = live.lon;
           if (live.addr) row.addr = live.addr;
           if (live.placeId) row.placeId = live.placeId;
         }
       }
       var src = typeof venueMapSrc === "function" ? venueMapSrc(row.name, row.addr, row.lat, row.lon, row.placeId) : "";
-      if (src) frame.src = src;
+      if (src) {
+        frame.src = src;
+        frame.style.display = "";
+        frame.hidden = false;
+      }
       var list = document.getElementById(page === "eat" ? "eat-list" : page === "golf" ? "golf-list" : "ent-list");
       if (list) list.querySelectorAll(".card").forEach(function (c) { c.classList.remove("selected"); });
       var name = String(row.name || "").toLowerCase();
@@ -24087,7 +24091,7 @@ function paint() {
         if (r.prevRating != null && r.rating != null && Number(r.prevRating) !== Number(r.rating)) {
           delta = Number(r.rating) > Number(r.prevRating) ? ' <span class="rate-up">↑</span>' : ' <span class="rate-down">↓</span>';
         }
-        var known = { "oakland pizza co.": 7.9, "mulberry street pizza": 8.2, "randy's wooster street pizza": 8.1 };
+        var known = { "oakland pizza co.": 7.9, "oakland pizza": 7.9, "mulberry street pizza": 8.2, "mulberry street": 8.2, "randy's wooster street pizza": 8.1, "randy's wooster": 8.1, "square peg pizzeria": 0, "square peg": 0 };
         var portnoy = r.portnoy != null ? Number(r.portnoy) : (known[(r.name || "").toLowerCase()] || (typeof portnoyScore === "function" ? portnoyScore(r.name) : null));
         var obId = "ob" + Math.floor(Math.random() * 99999);
         var portnoyHtml = portnoy != null ? '<span class="onebite-stamp" title="One Bite review by Dave Portnoy"><svg viewBox="0 0 44 50" width="44" height="50"><circle cx="22" cy="18" r="15" fill="none" stroke="#c41e3a" stroke-width="2"/><text x="22" y="23" text-anchor="middle" font-size="14" font-weight="900" class="onebite-score">' + portnoy.toFixed(1) + '</text><defs><path id="' + obId + '" d="M4,34 A18,8 0 0,0 40,34"/></defs><text font-size="7" font-weight="700" letter-spacing="0.5" class="onebite-label"><textPath href="#' + obId + '" startOffset="50%" text-anchor="middle">ONE BITE</textPath></text></svg></span>' : "";
@@ -24270,10 +24274,15 @@ function paint() {
         });
       }
       function portnoyScore(name) {
-        var n = String(name || "").toLowerCase();
+        var n = String(name || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+        if (!n) return null;
         var hit = (window.__portnoyNear || []).filter(function (p) {
-          var pn = String(p.name || "").toLowerCase();
-          return n.indexOf(pn) >= 0 || pn.indexOf(n) >= 0 || n.replace(/[^a-z]/g, "").indexOf(pn.replace(/[^a-z]/g, "")) >= 0;
+          var pn = String(p.name || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+          if (!pn) return false;
+          if (n === pn) return true;
+          if (n.indexOf(pn) >= 0 || pn.indexOf(n) >= 0) return true;
+          var n2 = n.replace(/\s/g, ""), pn2 = pn.replace(/\s/g, "");
+          return n2.indexOf(pn2) >= 0 || pn2.indexOf(n2) >= 0;
         })[0];
         return hit ? hit.score : null;
       }
