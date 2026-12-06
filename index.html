@@ -6480,7 +6480,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1923;
+    window.BOARD_VER = 1924;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -24648,33 +24648,8 @@ function mustEatsFL() {
       return lat.toFixed(2) + "_" + lon.toFixed(2);
     }
     function loadEatEnrich(cb) {
-      var key = eatPinKey();
-      var keys = [key];
-      if (key.indexOf("27.00") === 0 || key.indexOf("27.01") === 0) keys.push("27.00_-82.37");
-      if (key.indexOf("41.85") === 0) keys.push("41.85_-72.54");
-      var files = [];
-      keys.forEach(function (k) {
-        ["eats-" + k + ".json", "eats-pizza-" + k + ".json", "eats-seafood-" + k + ".json", "eats-coffee-" + k + ".json", "eats-mexican-" + k + ".json", "eats-asian-" + k + ".json", "eats-med-" + k + ".json"].forEach(function (f) {
-          if (files.indexOf(f) < 0) files.push(f);
-        });
-      });
-      var all = [];
-      var done = 0;
-      files.forEach(function (name) {
-        var urls = [
-          "https://cdn.jsdelivr.net/gh/valentenick-bit/fl-board@main/" + name,
-          "https://raw.githubusercontent.com/valentenick-bit/fl-board/main/" + name
-        ];
-        var ui = 0;
-        function tryNext() {
-          if (ui >= urls.length) { if (++done === files.length) cb(all); return; }
-          fetch(urls[ui++] + "?cb=" + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-            if (d && Array.isArray(d.places)) { all = all.concat(d.places); if (++done === files.length) cb(all); }
-            else tryNext();
-          }).catch(function () { tryNext(); });
-        }
-        tryNext();
-      });
+      // Eats JSON files removed; page uses live OSM / Google Places only
+      if (typeof cb === "function") cb([]);
     }
     function mergeEatEnrich(osm, enrich) {
       var byName = {};
