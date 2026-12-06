@@ -3735,6 +3735,27 @@ window.__ensureLeaflet = function () {
     html.phone-land #golf .land-top {
       grid-template-columns:1fr !important;
     }
+    /* Keep restaurant cards looking the same on phone as laptop */
+    html.phone #eat-list .eat-card,
+    html.phone #eat-list .ev-card {
+      display:flex;
+      align-items:stretch;
+      max-width:100%;
+    }
+    html.phone #eat-list .ev-rail {
+      flex:0 0 64px;
+      min-width:64px;
+    }
+    html.phone #eat-list .ev-body {
+      flex:1;
+      min-width:0;
+    }
+    html.phone .onebite-stamp {
+      top:6px;
+      right:6px;
+      transform:scale(0.9);
+      transform-origin:top right;
+    }
     html.phone #land .land-map-frame,
     html.phone #eats .land-map-frame,
     html.phone #golf .land-map-frame,
@@ -34165,11 +34186,13 @@ function cardBits(id) {
     }
     function nwsRank(ev) {
       ev = String(ev || "").toLowerCase();
-      if (/emergency/.test(ev)) return "emergency";
-      if (/warning/.test(ev)) return "warning";
-      if (/advisory/.test(ev)) return "advisory";
-      if (/watch/.test(ev)) return "watch";
-      if (/statement/.test(ev)) return "statement";
+      // Prefer the most specific product word. Advisory and watch win over a
+      // stray "warning" in the same string (e.g. "Wind Advisory").
+      if (/\bemergency\b/.test(ev)) return "emergency";
+      if (/\badvisory\b/.test(ev)) return "advisory";
+      if (/\bwatch\b/.test(ev)) return "watch";
+      if (/\bwarning\b/.test(ev)) return "warning";
+      if (/\bstatement\b/.test(ev)) return "statement";
       return "other";
     }
     function isTrueEmergency(ev) {
@@ -34976,7 +34999,10 @@ function homeCountyGuess() {
         bar.className = "alert-ticker on " + tone;
         if (typeof paintHdrAlert === "function") paintHdrAlert(keep, isWarn || isEmerg, tone);
         var lab = document.getElementById("alertlab");
-        if (lab) lab.textContent = isEmerg ? "EMERGENCY" : isWarn ? "WARNING" : isWatch ? "WATCH" : "ADVISORY";
+        if (lab) {
+          var top = keep.length ? nwsRank((keep[0].properties || {}).event) : "";
+          lab.textContent = top === "emergency" ? "EMERGENCY" : top === "warning" ? "WARNING" : top === "watch" ? "WATCH" : "ADVISORY";
+        }
         if (isEmerg) maybeAlarmEmergencies(keep.filter(function (f) { return nwsRank((f.properties || {}).event) === "emergency"; }));
         frame.classList.add("has-alert"); stackTickers();
         setTicker(txt, body, tickSpeedPx());
