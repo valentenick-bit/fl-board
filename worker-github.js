@@ -478,7 +478,7 @@ export default {
       const hdr = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" };
       const lat = Number(url.searchParams.get("lat"));
       const lon = Number(url.searchParams.get("lon"));
-      const miles = Number(url.searchParams.get("miles") || 12);
+      const miles = Number(url.searchParams.get("miles") || 25);
       if (!isFinite(lat) || !isFinite(lon)) return new Response(JSON.stringify({ places: [] }), { headers: hdr });
       const rad = Math.round(Math.min(25000, miles * 1609.34));
       const q = "[out:json][timeout:20];(node[amenity=restaurant](around:" + rad + "," + lat + "," + lon + ");node[amenity=fast_food](around:" + rad + "," + lat + "," + lon + "););out body 30;";
