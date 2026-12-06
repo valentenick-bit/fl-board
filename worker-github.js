@@ -295,6 +295,35 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/osm-eats") {
+      const lat = url.searchParams.get("lat");
+      const lon = url.searchParams.get("lon");
+      const miles = Math.min(50, Math.max(5, Number(url.searchParams.get("miles") || 25)));
+      const rad = Math.round(miles * 1609.34);
+      const q = `[out:json][timeout:30];(node["amenity"~"restaurant|fast_food|cafe|bar|pub|ice_cream|food_court|biergarten"](around:${rad},${lat},${lon}););out body 200;`;
+      const overpass = "https://overpass.kumi.systems/api/interpreter?data=" + encodeURIComponent(q);
+      return fetch(overpass, { headers: { "User-Agent": "CommonsBoard/1.0" } })
+        .then(r => r.json())
+        .then(d => {
+          const places = (d.elements || []).filter(el => el.tags && el.tags.name).map(el => ({
+            name: el.tags.name,
+            lat: el.lat,
+            lon: el.lon,
+            addr: [el.tags["addr:street"], el.tags["addr:city"]].filter(Boolean).join(", "),
+            types: [el.tags.amenity || "restaurant"],
+            kind: el.tags.amenity || "restaurant",
+            cuisine: el.tags.cuisine || ""
+          }));
+          return new Response(JSON.stringify({ places }), {
+            headers: { "content-type": "application/json", "access-control-allow-origin": "*" }
+          });
+        })
+        .catch(() => new Response(JSON.stringify({ places: [] }), {
+          headers: { "content-type": "application/json", "access-control-allow-origin": "*" }
+        }));
+    }
+
     if (url.pathname === "/ics") {
       const id = url.searchParams.get("c") === "eng" ? ENG : BW;
       const src = "https://calendar.google.com/calendar/ical/" + encodeURIComponent(id) + "/public/basic.ics";
