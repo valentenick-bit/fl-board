@@ -6501,7 +6501,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1930;
+    window.BOARD_VER = 1931;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -7865,6 +7865,10 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       var seen = {};
       (window.__nwsHigh || []).concat(window.__nwsLow || []).concat(window.__nwsAlerts || []).forEach(function (f) {
         var p = f.properties || f || {};
+        var ends = p.ends || p.expires;
+        if (ends) {
+          try { if (new Date(ends).getTime() < Date.now()) return; } catch (eE) {}
+        }
         var ev = p.event || p.headline || "";
         var kind = landAlertKind(ev, p.headline || "", p.description || "");
         if (!kind || seen[ev]) return;
@@ -24743,15 +24747,7 @@ function mustEatsFL() {
     }
     function fromOsmEats(cb) {
         if (window.__eatEnrichActive) return cb([]);
-        if (document.documentElement.classList.contains("phone") && !window.__osmReady) {
-          if (!window.__osmEatWait) {
-            window.__osmEatWait = setTimeout(function () {
-              window.__osmReady = 1;
-              fromOsmEats(function () {});
-            }, 15000);
-          }
-          return cb([]);
-        }
+        // phone uses the same path as desktop — no delay
         var lat = homeLat(), lon = homeLon();
         var miles = Number((getSet() || {}).eventMiles || 25);
         var rad = Math.round(miles * 1609.34);
