@@ -6480,7 +6480,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1922;
+    window.BOARD_VER = 1923;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -24983,6 +24983,19 @@ function mustEatsFL() {
         if (cached.length && typeof paint === "function") {
           if (typeof noteFeed === "function") noteFeed("eats-src", true, paid ? ("cache · " + cached.length) : ("Google cache · API off · " + cached.length));
           paint(cached);
+        }
+        // Merge live OSM on top of enrichment file
+        if (typeof fromOsmEats === "function") {
+          fromOsmEats(function (osm) {
+            if (!osm || !osm.length) return;
+            loadEatEnrich(function (enrich) {
+              var merged = mergeEatEnrich(osm, enrich || []);
+              if (merged.length && typeof paint === "function") {
+                if (typeof noteFeed === "function") noteFeed("eats-src", true, "OSM+enrich · " + merged.length);
+                paint(merged);
+              }
+            });
+          });
         }
         if (paid) {
           if (typeof fromPlacesNew === "function") fromPlacesNew(function (rows) { if (rows && rows.length && typeof paint === "function") paint(rows); });
