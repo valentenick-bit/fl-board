@@ -6501,7 +6501,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1934;
+    window.BOARD_VER = 1935;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -20229,6 +20229,7 @@ function paintObservatories() { paintObsTable(); }
       if (eta) pills += '<span class="place-tag place-bw">' + eta + "</span>";
       if (f.gate) pills += '<span class="kind-tag">Gate ' + f.gate + "</span>";
       var title = [who, num].filter(Boolean).join(" · ") || "Flight";
+      if (f.aircraftType) title += " · " + f.aircraftType;
       var whenLine = when || "";
       if (!isNaN(tm)) {
         var hrs = (tm - Date.now()) / 3600000;
@@ -20323,11 +20324,10 @@ function paintObservatories() { paintObsTable(); }
       var parsed = parseFlightCode(f);
       var codes = parsed.codes;
       if (!codes.length) return;
-      var fa = "https://www.flightaware.com/live/flight/" + encodeURIComponent(codes[0] || "");
-      fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(fa)).then(function (r) { return r.text(); }).then(function (html) {
-        var m = html.match(/gate[^<]{0,40}?([A-Z]?\d{1,3}[A-Z]?)/i) || html.match(/Gate\s+([A-Z]?\d{1,3}[A-Z]?)/i);
-        if (m && m[1] && !/^(the|is|not|has)$/i.test(m[1])) {
-          f.gate = m[1].toUpperCase();
+      fetch("/fa-times?call=" + encodeURIComponent(codes[0])).then(function (r) { return r.ok ? r.json() : null; }).then(function (fa) {
+        if (fa && fa.type) f.aircraftType = fa.type;
+        if (fa && fa.gate) f.gate = fa.gate;
+        if (f.aircraftType || f.gate) {
           if (typeof paintTodayFly === "function") paintTodayFly();
         }
       }).catch(function () {});
@@ -20386,6 +20386,7 @@ function paintObservatories() { paintObsTable(); }
           tryFaStatus(0, function (fa) {
             if (fa && fa.phase) {
               f.liveKind = fa.phase;
+              if (fa.type) f.aircraftType = fa.type;
               if (typeof noteFeed === "function") noteFeed("fly-live", true, codes[0] + " · " + fa.phase);
               return done(fa.phase);
             }

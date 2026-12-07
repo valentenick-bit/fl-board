@@ -639,8 +639,10 @@ export default {
         const dest = destIata;
         const phaseMatch = html.match(/FP_Enroute_And_On_Time|FP_Departing_Soon|FP_Landed_Ago|FP_Arrived_At|FP_Taxiing/);
         const phase = phaseMatch ? phaseMatch[0].replace("FP_", "").replace(/_/g, " ") : "";
+        const typeFriendly = (html.match(/"aircraftTypeFriendly":"([^"]+)"/) || [])[1] || "";
+        const typeCode = (html.match(/"aircraftType":"([^"]+)"/) || [])[1] || "";
         const found = !!(origin && dest && origin !== dest);
-        return new Response(JSON.stringify({ found: found, origin: origin, dest: dest, originCity: originCity, destCity: destCity, phase: phase, dep: null, arr: null, depDelay: null, arrDelay: null }), { status: 200, headers: hdr });
+        return new Response(JSON.stringify({ found: found, origin: origin, dest: dest, originCity: originCity, destCity: destCity, phase: phase, type: typeFriendly || typeCode, typeCode: typeCode, dep: null, arr: null, depDelay: null, arrDelay: null }), { status: 200, headers: hdr });
       } catch (e) {
         return new Response(JSON.stringify({ found: false }), { status: 200, headers: hdr });
       }
