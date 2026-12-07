@@ -6501,7 +6501,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1932;
+    window.BOARD_VER = 1933;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -20329,9 +20329,13 @@ function paintObservatories() { paintObsTable(); }
       var dep = typeof flightWhenMs === "function" ? flightWhenMs(f) : NaN;
       var now = Date.now();
       if (!isNaN(dep)) {
-        var early = dep - 3 * 3600000;   // 3 hours before departure
+        // Do not look up live status until the flight is within 20 minutes of departure
+        if (now < dep - 20 * 60000) {
+          if (typeof noteFeed === "function") noteFeed("fly-live", true, "idle · not yet departed");
+          return done(st || "On time");
+        }
         var late  = dep + 6 * 3600000;   // 6 hours after departure
-        if (now < early || now > late) {
+        if (now > late) {
           if (typeof noteFeed === "function") noteFeed("fly-live", true, "idle · outside live window");
           return done(st || "");
         }
