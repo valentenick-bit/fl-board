@@ -6501,7 +6501,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1935;
+    window.BOARD_VER = 1936;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -20324,10 +20324,13 @@ function paintObservatories() { paintObsTable(); }
       var parsed = parseFlightCode(f);
       var codes = parsed.codes;
       if (!codes.length) return;
-      fetch("/fa-times?call=" + encodeURIComponent(codes[0])).then(function (r) { return r.ok ? r.json() : null; }).then(function (fa) {
-        if (fa && fa.type) f.aircraftType = fa.type;
-        if (fa && fa.gate) f.gate = fa.gate;
-        if (f.aircraftType || f.gate) {
+      var faUrl = "https://www.flightaware.com/live/flight/" + encodeURIComponent(codes[0] || "");
+      fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(faUrl)).then(function (r) { return r.text(); }).then(function (html) {
+        var gm = html.match(/"gate":"([A-Z]?\d{1,3}[A-Z]?)"/);
+        if (gm && gm[1]) f.gate = gm[1].toUpperCase();
+        var tm = html.match(/"aircraftTypeFriendly":"([^"]+)"/);
+        if (tm && tm[1]) f.aircraftType = tm[1];
+        if (f.gate || f.aircraftType) {
           if (typeof paintTodayFly === "function") paintTodayFly();
         }
       }).catch(function () {});
