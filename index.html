@@ -6501,7 +6501,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1931;
+    window.BOARD_VER = 1932;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -20132,7 +20132,7 @@ function paintObservatories() { paintObsTable(); }
       if (/divert/.test(s)) return "Diverted";
       if (/landed late|delayed|delay|\blate\b/.test(s) && !/on[- ]time/.test(s)) return "Delayed";
       if (/in flight|en ?route|airborne|in the air|in-air/.test(s)) return "In flight";
-      if (/arriv|landed/.test(s)) return labeled || "Departed";
+      if (/arriv|landed/.test(s)) return "Arrived";
       if (/taxi/.test(s)) return "Taxiing";
       if (/gate closed|boarding/.test(s)) return "Boarding";
       if (/depart|took off/.test(s)) return "Departed";
@@ -20158,9 +20158,9 @@ function paintObservatories() { paintObsTable(); }
       if (isNaN(dep)) return labeled || "On time";
       if (now < dep - 2 * 60000) return labeled || "On time";
       if (!isNaN(arr) && now >= arr - 25 * 60000 && now < arr) return "Arriving";
-      if (now < dep + 20 * 60000) return labeled || "On time";
-      if (!isNaN(arr) && now < arr) return "Departed";
-      return labeled || "Departed";
+      if (now < dep + 15 * 60000) return labeled || "On time";
+      if (!isNaN(arr) && now < arr) return labeled || "Departed";
+      return labeled || "Arrived";
     }
     var APT = { RSW:[26.5362,-81.7552], BDL:[41.9389,-72.6832], BOS:[42.3656,-71.0096], MCO:[28.4312,-81.3081], TPA:[27.9755,-82.5332], SRQ:[27.3954,-82.5544], PGD:[26.9202,-81.9905], FMY:[26.5866,-81.8633], EYW:[24.5561,-81.7596], JAX:[30.4941,-81.6879], MIA:[25.7959,-80.2870], FLL:[26.0726,-80.1527], PBI:[26.6832,-80.0956], ATL:[33.6407,-84.4277], JFK:[40.6413,-73.7781], LGA:[40.7769,-73.8740], EWR:[40.6895,-74.1745], PHL:[39.8720,-75.2411], CLT:[35.2140,-80.9431], ORD:[41.9742,-87.9073], DFW:[32.8998,-97.0403] };
     function aptLL(code) {
@@ -20354,7 +20354,11 @@ function paintObservatories() { paintObsTable(); }
         fetch("/fa-times?call=" + encodeURIComponent(codes[idx]))
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (fa) {
-            if (fa && fa.found && fa.phase) return cb(fa);
+            if (fa && fa.found && fa.phase) {
+              var faDep = fa.depTime ? Date.parse(fa.depTime) : NaN;
+              if (!isNaN(faDep) && Math.abs(faDep - dep) > 4 * 3600000) return tryFaStatus(idx + 1, cb);
+              return cb(fa);
+            }
             tryFaStatus(idx + 1, cb);
           }).catch(function () { tryFaStatus(idx + 1, cb); });
       }
