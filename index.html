@@ -6501,7 +6501,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1933;
+    window.BOARD_VER = 1934;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -15368,9 +15368,9 @@ function currentRotation() {
       var when = flightWhenMs(f);
       var hrs = isNaN(when) ? 99 : (when - Date.now()) / 3600000;
       if (/delay/.test(st)) return "Delayed";
-      if (hrs < 6 && hrs > 0 && !/gate/.test(st)) return "Gate not assigned yet";
-      if (/board/.test(st)) return "Boarding soon";
       if (/cancel/.test(st)) return "Cancelled";
+      if (/board/.test(st)) return "Boarding soon";
+      if (hrs < 6 && hrs > 0 && !f.gate) return "Gate not assigned yet";
       return "";
     }
 
@@ -20318,6 +20318,20 @@ function paintObservatories() { paintObsTable(); }
         "</div>";
       }
     }
+    function lookupGate(f) {
+      if (!f || f.gate) return;
+      var parsed = parseFlightCode(f);
+      var codes = parsed.codes;
+      if (!codes.length) return;
+      var fa = "https://www.flightaware.com/live/flight/" + encodeURIComponent(codes[0] || "");
+      fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(fa)).then(function (r) { return r.text(); }).then(function (html) {
+        var m = html.match(/gate[^<]{0,40}?([A-Z]?\d{1,3}[A-Z]?)/i) || html.match(/Gate\s+([A-Z]?\d{1,3}[A-Z]?)/i);
+        if (m && m[1] && !/^(the|is|not|has)$/i.test(m[1])) {
+          f.gate = m[1].toUpperCase();
+          if (typeof paintTodayFly === "function") paintTodayFly();
+        }
+      }).catch(function () {});
+    }
     function lookupFlightStatus(f, done) {
       var st = typeof inferFlyStatus === "function" ? inferFlyStatus(f) : "";
       if (/arriv|cancel/i.test(st) || (typeof flightIsCurrent === "function" && !flightIsCurrent(f))) {
@@ -20329,9 +20343,10 @@ function paintObservatories() { paintObsTable(); }
       var dep = typeof flightWhenMs === "function" ? flightWhenMs(f) : NaN;
       var now = Date.now();
       if (!isNaN(dep)) {
-        // Do not look up live status until the flight is within 20 minutes of departure
+        // Look up the gate as soon as we are within 8 hours, even if we skip live status
         if (now < dep - 20 * 60000) {
           if (typeof noteFeed === "function") noteFeed("fly-live", true, "idle · not yet departed");
+          if (!f.gate && now > dep - 8 * 3600000) lookupGate(f);
           return done(st || "On time");
         }
         var late  = dep + 6 * 3600000;   // 6 hours after departure
