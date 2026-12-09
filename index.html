@@ -6501,7 +6501,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1936;
+    window.BOARD_VER = 1937;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -20320,19 +20320,38 @@ function paintObservatories() { paintObsTable(); }
       }
     }
     function lookupGate(f) {
-      if (!f || f.gate) return;
+      if (!f || (f.gate && f.aircraftType)) return;
       var parsed = parseFlightCode(f);
       var codes = parsed.codes;
       if (!codes.length) return;
-      var faUrl = "https://www.flightaware.com/live/flight/" + encodeURIComponent(codes[0] || "");
+      var code = codes[0];
+      // Source 1: FlightAware
+      var faUrl = "https://www.flightaware.com/live/flight/" + encodeURIComponent(code);
       fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(faUrl)).then(function (r) { return r.text(); }).then(function (html) {
         var gm = html.match(/"gate":"([A-Z]?\d{1,3}[A-Z]?)"/);
-        if (gm && gm[1]) f.gate = gm[1].toUpperCase();
+        if (gm && gm[1] && !f.gate) f.gate = gm[1].toUpperCase();
         var tm = html.match(/"aircraftTypeFriendly":"([^"]+)"/);
-        if (tm && tm[1]) f.aircraftType = tm[1];
-        if (f.gate || f.aircraftType) {
+        if (tm && tm[1] && !f.aircraftType) f.aircraftType = tm[1];
+        if (f.gate && f.aircraftType) {
           if (typeof paintTodayFly === "function") paintTodayFly();
+          return;
         }
+        // Source 2: FlightRadar24
+        var frUrl = "https://www.flightradar24.com/data/flights/" + encodeURIComponent(code.toLowerCase());
+        return fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(frUrl)).then(function (r) { return r.text(); }).then(function (html2) {
+          if (!f.gate) {
+            var gm2 = html2.match(/gate[^<]{0,20}([A-Z]\d{1,3})/i) || html2.match(/"gate":"([A-Z]?\d{1,3}[A-Z]?)"/);
+            if (gm2 && gm2[1]) f.gate = gm2[1].toUpperCase();
+          }
+          if (!f.aircraftType) {
+            var tm2 = html2.match(/"aircraft"[^}]*"model":"([^"]+)"/) || html2.match(/Boeing[^<]{0,20}|Airbus[^<]{0,20}|Embraer[^<]{0,20}/);
+            if (tm2 && tm2[1]) f.aircraftType = tm2[1];
+            else if (tm2 && tm2[0]) f.aircraftType = tm2[0].trim();
+          }
+          if (f.gate || f.aircraftType) {
+            if (typeof paintTodayFly === "function") paintTodayFly();
+          }
+        });
       }).catch(function () {});
     }
     function lookupFlightStatus(f, done) {
