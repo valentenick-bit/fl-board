@@ -6501,7 +6501,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1937;
+    window.BOARD_VER = 1938;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -20332,6 +20332,11 @@ function paintObservatories() { paintObsTable(); }
         if (gm && gm[1] && !f.gate) f.gate = gm[1].toUpperCase();
         var tm = html.match(/"aircraftTypeFriendly":"([^"]+)"/);
         if (tm && tm[1] && !f.aircraftType) f.aircraftType = tm[1];
+        if (!f.liveStatus) {
+          if (/delay|late|delayed/i.test(html)) f.liveStatus = "Delayed";
+          else if (/cancel/i.test(html)) f.liveStatus = "Cancelled";
+          else if (/divert/i.test(html)) f.liveStatus = "Diverted";
+        }
         if (f.gate && f.aircraftType) {
           if (typeof paintTodayFly === "function") paintTodayFly();
           return;
@@ -20348,7 +20353,12 @@ function paintObservatories() { paintObsTable(); }
             if (tm2 && tm2[1]) f.aircraftType = tm2[1];
             else if (tm2 && tm2[0]) f.aircraftType = tm2[0].trim();
           }
-          if (f.gate || f.aircraftType) {
+          if (!f.liveStatus) {
+            if (/delay|late|delayed/i.test(html2)) f.liveStatus = "Delayed";
+            else if (/cancel/i.test(html2)) f.liveStatus = "Cancelled";
+            else if (/divert/i.test(html2)) f.liveStatus = "Diverted";
+          }
+          if (f.gate || f.aircraftType || f.liveStatus) {
             if (typeof paintTodayFly === "function") paintTodayFly();
           }
         });
