@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1947;
+    window.BOARD_VER = 1948;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -24726,9 +24726,12 @@ function mustEatsFL() { return []; }
       }
   
     function eatPinKey() {
-      var lat = Math.round(homeLat() * 100) / 100;
-      var lon = Math.round(homeLon() * 100) / 100;
-      return lat.toFixed(2) + "_" + lon.toFixed(2);
+      var lat = homeLat(), lon = homeLon();
+      if (!isFinite(lat) || !isFinite(lon)) return "";
+      // Snap to known pin files if close
+      if (Math.abs(lat - 27.00) < 0.05 && Math.abs(lon - (-82.37)) < 0.05) return "27.00_-82.37";
+      if (Math.abs(lat - 41.85) < 0.05 && Math.abs(lon - (-72.52)) < 0.05) return "41.85_-72.52";
+      return (Math.round(lat * 100) / 100).toFixed(2) + "_" + (Math.round(lon * 100) / 100).toFixed(2);
     }
     function loadEatEnrich(cb) {
       if (typeof cb !== "function") return;
