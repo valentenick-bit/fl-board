@@ -25084,31 +25084,16 @@ function mustEatsFL() {
       }
       function startEats() {
         if (window.__eatEnrichActive) return;
-        var paid = typeof mapsPaidOn === "function" && mapsPaidOn();
-        // Prefer enrichment file as primary source (curated kinds)
+        // Load enrichment file first and paint immediately. Skip slow OSM/Places calls if enrichment has data.
         loadEatEnrich(function (enrich) {
           if (enrich && enrich.length && typeof paint === "function") {
             if (typeof noteFeed === "function") noteFeed("eats-src", true, "enrich · " + enrich.length);
             paint(enrich);
+            return; // enrichment is enough — do not wait on OSM or Places
           }
-          // Optionally supplement with OSM only if enrichment is thin
-          if ((!enrich || enrich.length < 20) && typeof fromOsmEats === "function") {
-            fromOsmEats(function (osm) {
-              if (!osm || !osm.length) return;
-              var merged = mergeEatEnrich(osm, enrich || []);
-              if (merged.length && typeof paint === "function") {
-                if (typeof noteFeed === "function") noteFeed("eats-src", true, "OSM+enrich · " + merged.length);
-                paint(merged);
-              }
-            });
-          }
-          if (paid) {
-            if (typeof fromPlacesNew === "function") fromPlacesNew(function (rows) { if (rows && rows.length && typeof paint === "function") paint(rows); });
-            if (typeof fromPlacesText === "function") fromPlacesText(function (rows) { if (rows && rows.length && typeof paint === "function") paint(rows); });
-          } else if ((!enrich || !enrich.length) && typeof paint === "function") {
-            var list = typeof mustEats === "function" ? mustEats() : [];
-            if (list.length) paint(list);
-          }
+          // Fallback only if enrichment is empty
+          var list = typeof mustEats === "function" ? mustEats() : [];
+          if (list.length && typeof paint === "function") paint(list);
         });
       }
       window.reloadEats = startEats;
