@@ -24120,7 +24120,7 @@ function paint() {
       try { localStorage.removeItem("bw-eats-live"); } catch (eWipe) {}
       function inRange(r) {
         if (r && r.portnoy != null) return true;
-        if (r && r.fromEnrich && (r.lat == null || r.lon == null)) return true;
+        if (r && r.fromEnrich) return true; // curated enrichment always passes
         var cap = Number((getSet() || {}).eventMiles || 25) + 0.25;
         var m = r && r.miles;
         if (m == null && r && r.lat != null && r.lon != null) m = r.miles = milesOf(r.lat, r.lon);
@@ -25087,6 +25087,14 @@ function mustEatsFL() {
         // Load enrichment file first and paint immediately. Skip slow OSM/Places calls if enrichment has data.
         loadEatEnrich(function (enrich) {
           if (enrich && enrich.length && typeof paint === "function") {
+            // Mark as fromEnrich so they pass inRange even before pin is set
+            enrich.forEach(function (r) {
+              r.fromEnrich = true;
+              if (r.lat != null && r.lon != null && typeof milesOf === "function") {
+                var m = milesOf(r.lat, r.lon);
+                if (m != null) r.miles = m;
+              }
+            });
             if (typeof noteFeed === "function") noteFeed("eats-src", true, "enrich · " + enrich.length);
             paint(enrich);
             return; // enrichment is enough — do not wait on OSM or Places
