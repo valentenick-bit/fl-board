@@ -1,0 +1,101 @@
+name: Cleanup unused files
+on:
+  schedule:
+    - cron: '0 8 * * 0'  # Sundays 8:00 UTC
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Find unreferenced files
+        id: find
+        run: |
+          python3 << 'PY'
+          import os, re, json
+          from pathlib import Path
+          
+          # Files we always keep
+          keep = {
+              'index.html', 'worker-github.js', 'worker-commons.js',
+              'pins.json', 'pin.json', 'key.json', 'house.json',
+              'community.json', 'listings.json', 'events.json',
+              'events-06074.json', 'events-34223.json',
+              'flights.json', 'flights-keep.json',
+              'forecast10.json', 'buoy.json',
+              'eats-27.00_-82.37.json', 'eats-41.85_-72.52.json',
+              'coupons.json', 'coupons-06074.json', 'coupons-34223.json',
+              'deals.json', 'deals-06074.json', 'deals-34223.json',
+              'deliveries.json', 'health-adv.json',
+              '.github/workflows/protect-events.yml',
+              '.github/workflows/refresh-forecast.yml',
+              '.github/workflows/refresh-listings.yml',
+              '.github/workflows/cleanup-unused.yml',
+          }
+          
+          # Read index.html and workers for references
+          refs = set()
+          for f in ['index.html', 'worker-github.js', 'worker-commons.js']:
+              if os.path.exists(f):
+                  text = open(f).read()
+                  # Match quoted filenames
+                  refs.update(re.findall(r'["\']([^"\']+\.(?:json|html|js|jpg|png|dat))["\']', text))
+                  # Match bare filenames
+                  refs.update(re.findall(r'\b([a-zA-Z0-9_-]+\.(?:json|html|js|jpg|png|dat))\b', text))
+          
+          unused = []
+          for p in Path('.').rglob('*'):
+              if p.is_file() and p.suffix in {'.html', '.json', '.js', '.jpg', '.png', '.md', '.dat'}:
+                  rel = str(p)
+                  if rel.startswith('.git'):
+                      continue
+                  if rel in keep:
+                      continue
+                  base = p.name
+                  if base in refs or rel in refs:
+                      continue
+                  # Skip stamp images that are referenced by pattern
+                  if 'stamp' in base.lower() and any('stamp' in r for r in refs):
+                      continue
+                  unused.append(rel)
+          
+          print(f"Found {len(unused)} unreferenced files:")
+          for u in sorted(unused):
+              print(f"  {u}")
+          
+          # Write list for next step
+          open('/tmp/unused.txt', 'w').write('\n'.join(unused))
+          print(f"::set-output name=count::{len(unused)}")
+          PY
+      - name: Open PR if unused files found
+        if: steps.find.outputs.count != '0'
+        run: |
+          if [ ! -s /tmp/unused.txt ]; then
+            echo "No unused files"
+            exit 0
+          fi
+          
+          git config user.name "cleanup-bot"
+          git config user.email "cleanup@users.noreply.github.com"
+          
+          branch="cleanup/unused-$(date +%Y%m%d)"
+          git checkout -b "$branch"
+          
+          while IFS= read -r f; do
+            if [ -f "$f" ]; then
+              git rm "$f"
+            fi
+          done < /tmp/unused.txt
+          
+          git commit -m "chore: remove unreferenced files" || exit 0
+          git push origin "$branch"
+          
+          # Open PR
+          gh pr create --title "Cleanup: remove unreferenced files" \
+            --body "Automated cleanup of files not referenced by index.html or workers." \
+            --base main --head "$branch" || true
