@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1943;
+    window.BOARD_VER = 1944;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -24769,9 +24769,17 @@ function mustEatsFL() {
     function loadEatEnrich(cb) {
       if (typeof cb !== "function") return;
       var key = typeof eatPinKey === "function" ? eatPinKey() : "";
-      if (!key) { cb([]); return; }
-      var name = "eats-" + key + ".json";
-      var urls = typeof gitFileUrls === "function" ? gitFileUrls(name) : ["https://raw.githubusercontent.com/valentenick-bit/fl-board/main/" + name];
+      var names = [];
+      if (key) names.push("eats-" + key + ".json");
+      // Always try known pin files as fallback
+      ["eats-27.00_-82.37.json", "eats-41.85_-72.52.json"].forEach(function (n) {
+        if (names.indexOf(n) < 0) names.push(n);
+      });
+      var urls = [];
+      names.forEach(function (name) {
+        var list = typeof gitFileUrls === "function" ? gitFileUrls(name) : ["https://raw.githubusercontent.com/valentenick-bit/fl-board/main/" + name];
+        urls = urls.concat(list);
+      });
       var i = 0;
       function next() {
         if (i >= urls.length) { cb([]); return; }
@@ -24782,7 +24790,8 @@ function mustEatsFL() {
         }).then(function (j) {
           var places = (j && (j.places || j.results || j.eats)) || [];
           if (!Array.isArray(places)) places = [];
-          cb(places);
+          if (places.length) { cb(places); return; }
+          next();
         }).catch(function () { next(); });
       }
       next();
