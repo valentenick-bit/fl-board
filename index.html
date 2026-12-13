@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1951;
+    window.BOARD_VER = 1950;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -6821,7 +6821,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       brief: "1", briefWx: "1", briefSports: "1", briefToday: "1", briefBoard: "1", briefWxHold: "0", briefPrevMaster: "1", briefPrevWx: "1", briefPrevSports: "1", briefPrevToday: "1", briefPrevBoard: "1", breakPrevNat: "1", breakPrevLoc: "1", sportsOn: "", sportsPrev: {},
       breakOn: "1", breakNat: "1", breakLoc: "1",
       contrast: "0", motion: "full", colorHelp: "1", tap: "0", links: "1",
-      horo: "gemini,aquarius", hdrWx: "feels", clock: "12", units: "F", system: "imperial", greetTone: "full", tickSpeed: "normal", dateFmt: "us", eventMiles: "150", sportMiles: "150", lang: "device",
+      horo: "gemini,aquarius", hdrWx: "feels", clock: "12", units: "F", system: "imperial", greetTone: "full", tickSpeed: "normal", dateFmt: "us", eventMiles: "25", sportMiles: "150", lang: "device",
       jokeDay: "1"
     };
 
@@ -6868,7 +6868,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       if (!String(s.community || "").trim()) s.community = "BeachWalk by Manasota Key";
       if (s.dateFmt === "iso" || s.dateFmt === "num-intl" || s.dateFmt === "long") s.dateFmt = "intl";
       if (s.dateFmt !== "us" && s.dateFmt !== "num-us" && s.dateFmt !== "intl") s.dateFmt = "us";
-      if (!s.eventMiles) s.eventMiles = "150";
+      if (!s.eventMiles) s.eventMiles = "25";
       if (!s.sportMiles) s.sportMiles = "150";
       ["chipBolt","chipCane","chipTrash","wxradar","wxbolt","camNight","brief","briefWx","briefSports","briefToday","briefBoard","briefWxHold","breakOn","breakNat","breakLoc","noaa","radioauto","kiosk","contrast","tap","colorHelp","links","gmapsOn"].forEach(function (k) {
         var v = s[k];
@@ -9763,7 +9763,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       return true;
     }
     function eatsNearCacheKey() {
-      return "v4:" + String(Math.round(homeLat() * 200) / 200) + "," + String(Math.round(homeLon() * 200) / 200) + ":" + String((getSet() || {}).eventMiles || 150);
+      return "v4:" + String(Math.round(homeLat() * 200) / 200) + "," + String(Math.round(homeLon() * 200) / 200) + ":" + String((getSet() || {}).eventMiles || 25);
     }
     function communityName() {
       var n = String((getSet() || {}).community || "").trim();
@@ -21395,8 +21395,11 @@ function paintObservatories() { paintObsTable(); }
         var distCap = metric ? 400 : 250;
         var airlines = { AAL:"American", DAL:"Delta", UAL:"United", SWA:"Southwest", JBU:"JetBlue", ASA:"Alaska", FFT:"Frontier", NKS:"Spirit", SKW:"SkyWest", RPA:"Republic", EDV:"Endeavor", JIA:"PSA", ASH:"Mesa", GJS:"GoJet", BWA:"Caribbean", VXP:"Avelo", MXY:"Breeze", HAL:"Hawaiian", FDX:"FedEx", UPS:"UPS", GTI:"Atlas", ABX:"ABX", ATN:"Air Transport", NCR:"National", SCX:"Sun Country", ROU:"Rouge", ACA:"Air Canada", WJA:"WestJet", BAW:"British", AFR:"Air France", DLH:"Lufthansa", KLM:"KLM", UAE:"Emirates", QFA:"Qantas", ANA:"ANA", JAL:"Japan", CCA:"Air China", CES:"China Eastern", CSN:"China Southern", SIA:"Singapore", THA:"Thai", AAR:"Asiana", KAL:"Korean", EVA:"EVA", CAL:"China Airlines", AMX:"Aeromexico", AVA:"Avianca", CMP:"Copa", TAM:"LATAM", LAN:"LATAM", GLO:"Gol", AZA:"ITA", IBE:"Iberia", SAS:"SAS", FIN:"Finnair", AEE:"Aegean", ELY:"El Al", ETH:"Ethiopian", SAA:"South African", QTR:"Qatar", ETD:"Etihad", SVA:"Saudia", GFA:"Gulf Air", OMA:"Oman", RJA:"Royal Jordanian", MEA:"MEA", IRA:"Iran Air", PIA:"PIA", AIC:"Air India", VTI:"Vistara", IGO:"IndiGo", SLI:"SpiceJet", TGW:"Scoot", JST:"Jetstar", VOZ:"Virgin Australia", ANZ:"Air NZ", PAL:"Philippine", CPA:"Cathay", HKE:"HK Express", CXA:"Xiamen", CHH:"Hainan", CSZ:"Shenzhen", CDC:"Loong", DK:"Sunclass", NAX:"Norwegian", WZZ:"Wizz", RYR:"Ryanair", EZY:"easyJet", VL:"Vueling", TOM:"TUI", EXS:"Jet2", TCX:"Thomas Cook" };
         function airName(call) {
-          var c = String(call || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3);
-          return airlines[c] || "";
+          var raw = String(call || "").toUpperCase().trim();
+          var c = raw.replace(/[^A-Z]/g, "").slice(0, 3);
+          if (airlines[c]) return airlines[c];
+          if (/^N[0-9]/.test(raw)) return "Private";
+          return c || "";
         }
         var rows = ac.map(function (a) {
           var lat = Number(a.lat), lon = Number(a.lon);
@@ -21489,7 +21492,7 @@ function paintObservatories() { paintObsTable(); }
             var tb = b.dest === apCode ? (b.arr || 0) : (b.dep || 0);
             return ta - tb;
           });
-          var th2 = "<tr><th>Airline</th><th>Flight</th><th>Type</th><th>Route</th><th>City</th><th>Phase</th><th>Status</th><th>Dep</th><th>Arr</th><th>Alt (" + altUnit + ")</th><th>Spd (" + spdUnit + ")</th><th>Hdg</th></tr>";
+          var th2 = "<tr><th>Airline</th><th>Flight</th><th>Aircraft</th><th>Route</th><th>City</th><th>Phase</th><th>Status</th><th>Dep</th><th>Arr</th><th>Alt (" + altUnit + ")</th><th>Spd (" + spdUnit + ")</th><th>Hdg</th></tr>";
           var tr2 = show.map(function (m, i) {
             var fa = "https://www.flightaware.com/live/flight/" + encodeURIComponent(m.call);
             var adsb = "https://globe.adsbexchange.com/?callsign=" + encodeURIComponent(m.call);
@@ -21504,7 +21507,11 @@ function paintObservatories() { paintObsTable(); }
               else if (delay < -5) { status = "Early " + Math.abs(delay) + "m"; statusColor = "#d68910"; }
               else { status = "On time"; statusColor = "#1e8449"; }
             }
-            var phase = m.phase || "—";
+            var phase = m.phase || "";
+            if (!phase) {
+              if (m.alt > 500) phase = (m.spd > 100 ? "Airborne" : "Climb/Desc");
+              else phase = "Ground";
+            }
             return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + (m.type || "—") + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + fmtTime(m.dep) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd ? m.spd : "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
               "<tr class=\"ac-detail\" id=\"ac-d-" + i + "\" hidden><td colspan=\"10\" style=\"font-size:13px;padding:8px 6px;background:rgba(42,157,143,.06)\">" +
               m.origin + " → " + m.dest + " · " + Math.round(m.dist) + " mi · <a href=\"" + fa + "\" target=\"_blank\" rel=\"noopener\">FlightAware</a> · <a href=\"" + adsb + "\" target=\"_blank\" rel=\"noopener\">ADS-B</a></td></tr>";
@@ -21596,19 +21603,25 @@ function paintObservatories() { paintObsTable(); }
         if (!ms || isNaN(ms)) return "—";
         return new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
       }
-      var th = "<tr><th>Airline</th><th>Flight</th><th>Type</th><th>Route</th><th>City</th><th>Phase</th><th>Status</th><th>Dep</th><th>Arr</th><th>Alt</th><th>Spd</th><th>Hdg</th></tr>";
+      var th = "<tr><th>Airline</th><th>Flight</th><th>Aircraft</th><th>Route</th><th>City</th><th>Phase</th><th>Status</th><th>Dep</th><th>Arr</th><th>Alt</th><th>Spd</th><th>Hdg</th></tr>";
       var tr = show.map(function (m, i) {
         var type = m.dest === apCode ? "Arr" : "Dep";
         var city = type === "Arr" ? (m.originCity || m.origin) : (m.destCity || m.dest);
         var route = (m.origin || "—") + " → " + (m.dest || "—");
         var delay = type === "Arr" ? m.arrDelay : m.depDelay;
         var status = "—", statusColor = "inherit";
+        if (m.alt > 500 && !delay) { status = "Airborne"; statusColor = "#1e8449"; }
+        else if (m.alt <= 500 && !delay) { status = "On ground"; statusColor = "inherit"; }
         if (delay != null) {
           if (delay > 5) { status = "Delayed " + delay + "m"; statusColor = "#c0392b"; }
           else if (delay < -5) { status = "Early " + Math.abs(delay) + "m"; statusColor = "#d68910"; }
           else { status = "On time"; statusColor = "#1e8449"; }
         }
-        var phase = m.phase || "—";
+        var phase = m.phase || "";
+            if (!phase) {
+              if (m.alt > 500) phase = (m.spd > 100 ? "Airborne" : "Climb/Desc");
+              else phase = "Ground";
+            }
         var fa = "https://www.flightaware.com/live/flight/" + encodeURIComponent(m.call);
         return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + (m.type || "—") + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + fmtTime(m.dep) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd || "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
           "<tr class=\"ac-detail\" id=\"ac-d-" + i + "\" hidden><td colspan=\"11\" style=\"font-size:13px;padding:8px 6px;background:rgba(42,157,143,.06)\">" + m.origin + " → " + m.dest + " · <a href=\"" + fa + "\" target=\"_blank\" rel=\"noopener\">FlightAware</a></td></tr>";
@@ -22436,7 +22449,7 @@ function paintObservatories() { paintObsTable(); }
         return false;
       }
       function pinDealRows(kind) {
-        var miles = Number((typeof getSet === "function" && getSet().eventMiles) || 150) || 25;
+        var miles = Number((typeof getSet === "function" && getSet().eventMiles) || 25) || 25;
         var seen = {};
         var out = [];
         function add(r, offer) {
@@ -22691,7 +22704,7 @@ function paintTakeoutDeals() {
         var urls = [];
         names.forEach(function (n) { urls = urls.concat(typeof gitFileUrls === "function" ? gitFileUrls(n) : [n]); });
         function done(list) {
-          window.__hhDeals = mergeHappyHours(list).filter(function (r) { return dealNearPin(r, Number((getSet() || {}).eventMiles || 150)); });
+          window.__hhDeals = mergeHappyHours(list).filter(function (r) { return dealNearPin(r, Number((getSet() || {}).eventMiles || 25)); });
           window.__hhDealsKey = pinKey;
           if (cb) cb(window.__hhDeals);
         }
@@ -23306,7 +23319,7 @@ function paint() {
         bag.bw = dedupeEnt(bag.bw);
         bag.eng = dedupeEnt(bag.eng);
         bag.local = dedupeEnt(bag.local || []);
-        var miles = Number((typeof getSet === "function" && getSet().eventMiles) || 150);
+        var miles = Number((typeof getSet === "function" && getSet().eventMiles) || 25);
         var bwOn = typeof isBeachWalkCommunity === "function" && isBeachWalkCommunity();
         var pinSWFL = typeof homeNearKey === "function" && homeNearKey();
         var pile = [].concat(
@@ -23398,7 +23411,7 @@ function paint() {
       }
       function parseTown(d) {
         var ev = (d && d._embedded && d._embedded.events) || [];
-        var miles = Number((typeof getSet === "function" && getSet().eventMiles) || 150);
+        var miles = Number((typeof getSet === "function" && getSet().eventMiles) || 25);
         var out = [];
         ev.forEach(function (e) {
           var start = (e.dates && e.dates.start) || {};
@@ -23438,7 +23451,7 @@ function paint() {
         var lat = (typeof homeLat === "function" && homeLat()) || 0;
         var lon = (typeof homeLon === "function" && homeLon()) || 0;
         if (!lat || !lon) { if (done) done(); return; }
-        var miles = Math.min(80, Number((typeof getSet === "function" && getSet().eventMiles) || 150) || 25);
+        var miles = Math.min(80, Number((typeof getSet === "function" && getSet().eventMiles) || 25) || 25);
         var key = encodeURIComponent(tmKey());
         var tmBase = "https://app.ticketmaster.com/discovery/v2/events.json?apikey=" + key +
           "&latlong=" + lat + "," + lon + "&radius=" + miles + "&unit=miles&size=50&sort=date,asc";
@@ -24125,7 +24138,7 @@ function paint() {
       function inRange(r) {
         if (r && r.portnoy != null) return true;
         if (r && r.fromEnrich) return true; // curated enrichment always passes
-        var cap = Number((getSet() || {}).eventMiles || 150) + 0.25;
+        var cap = Number((getSet() || {}).eventMiles || 25) + 0.25;
         var m = r && r.miles;
         if (m == null && r && r.lat != null && r.lon != null) m = r.miles = milesOf(r.lat, r.lon);
         return m != null && !isNaN(m) && m <= cap;
@@ -24329,7 +24342,7 @@ function paint() {
         if (window.__onebiteKey === pinKey && window.__onebiteAt && now - window.__onebiteAt < 6 * 3600 * 1000) return;
         window.__onebiteKey = pinKey;
         window.__onebiteAt = now;
-        var miles = Number((getSet() || {}).eventMiles || 150);
+        var miles = Number((getSet() || {}).eventMiles || 25);
         // grid of offsets to cover the full radius (One Bite API returns limited results per point)
         var step = 0.15;
         var offsets = [[0,0], [step,0], [-step,0], [0,step], [0,-step], [step,step], [step,-step], [-step,step], [-step,-step]];
@@ -24397,7 +24410,7 @@ function paint() {
       function renderEatList() {
         var box = document.getElementById("eat-list");
         var note = document.getElementById("eat-count");
-        var miles = Number((getSet() || {}).eventMiles || 150);
+        var miles = Number((getSet() || {}).eventMiles || 25);
         var full = window.__eatAll || [];
         var list = filterEats(full);
         window.__eats = list;
@@ -24416,7 +24429,7 @@ function paint() {
       function drawEats(list) {
         var box = document.getElementById("eat-list");
         var note = document.getElementById("eat-count");
-        var miles = Number((getSet() || {}).eventMiles || 150);
+        var miles = Number((getSet() || {}).eventMiles || 25);
         var prev = {};
         try { prev = JSON.parse(localStorage.getItem("bw-eat-ratings") || "{}") || {}; } catch (eP) { prev = {}; }
         list.forEach(function (r) {
@@ -24453,7 +24466,7 @@ function paint() {
         if (window.__eatEnrichActive) return;
         var box = document.getElementById("eat-list");
         var note = document.getElementById("eat-count");
-        var miles = Number((getSet() || {}).eventMiles || 150);
+        var miles = Number((getSet() || {}).eventMiles || 25);
         var incoming = list || [];
         var haveRated = (window.__eats || []).filter(function (r) { return Number(r.reviews) > 0; }).length;
         var incomingRated = incoming.filter(function (r) { return Number(r.reviews) > 0 && r.rating != null; }).length;
@@ -24792,7 +24805,7 @@ function mustEatsFL() { return []; }
         if (window.__eatEnrichActive) return cb([]);
         // phone uses the same path as desktop — no delay
         var lat = homeLat(), lon = homeLon();
-        var miles = Number((getSet() || {}).eventMiles || 150);
+        var miles = Number((getSet() || {}).eventMiles || 25);
         var rad = Math.round(miles * 1609.34);
         var q = "[out:json][timeout:25];(node[amenity~\"restaurant|fast_food|cafe|bar|pub|ice_cream|food_court|biergarten\"](around:" + rad + "," + lat + "," + lon + "););out body 200;";
         var urls = [
@@ -24847,7 +24860,7 @@ function mustEatsFL() { return []; }
         if (typeof mapsPaidOn === "function" && !mapsPaidOn()) return cb(null);
         var key = String((getSet() || {}).gmapsKey || "").trim();
         if (!key) return cb(null);
-        var miles = Number((getSet() || {}).eventMiles || 150);
+        var miles = Number((getSet() || {}).eventMiles || 25);
         var pin = homeAddress() || homePlace() || "Englewood FL";
         var queries = [
           "top restaurants near " + pin,
@@ -24908,7 +24921,7 @@ function mustEatsFL() { return []; }
         var key = String((getSet() || {}).gmapsKey || "").trim();
         if (!key || !paid) return cb(null);
         if (!gmapsCanSpend("places-new", 1)) return cb(null);
-        var miles = Number((getSet() || {}).eventMiles || 150);
+        var miles = Number((getSet() || {}).eventMiles || 25);
         var typeGroups = [
           ["restaurant", "bar"],
           ["pizza_restaurant"],
@@ -25094,7 +25107,7 @@ function mustEatsFL() { return []; }
         if ((types || []).indexOf("golf_course") >= 0) return true;
         return /\bgolf\b|country club|\blinks\b/.test(n);
       }
-      function golfMiles() { return Math.max(25, Number((getSet() || {}).eventMiles || 150)); }
+      function golfMiles() { return Math.max(25, Number((getSet() || {}).eventMiles || 25)); }
       function golfKey(n) {
         return String(n || "").toLowerCase().replace(/\b(the|golf|club|country|course|at|and|cc)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
       }
@@ -32706,7 +32719,7 @@ function wxSvg(kind, box) {
       return null;
     }
     function eventInRange(e) {
-      var limit = Number((typeof getSet === "function" && getSet().eventMiles) || 150) || 150;
+      var limit = Number((typeof getSet === "function" && getSet().eventMiles) || 25) || 15;
       var nearKey = typeof homeNearKey === "function" && homeNearKey();
       var blob = String((e && (e.title || e.sum || e.name || e.what)) || "") + " " + String((e && (e.where || e.loc || e.addr || e.venue || e.city)) || "");
       blob = blob.toLowerCase();
@@ -32715,7 +32728,7 @@ function wxSvg(kind, box) {
       if (isBw) return !!bwComm;
       if (!nearKey && /englewood|manasota|beachwalk|venice fl|venice, fl|north port|port charlotte|boca grande|rotonda|sarasota|siesta key/.test(blob)) return false;
       if (nearKey && /south windsor|hartford|manchester,? ct|wethersfield|06074/.test(blob) && !/englewood|34223/.test(blob)) return false;
-      if (e && (e.src === "local" || (typeof e.src === "string" && e.src.indexOf("http") === 0))) return true;
+      if (e && e.src === "local") return true;
       var mi = eventMilesFromHome(e);
       if (mi != null && isFinite(mi)) return mi <= limit + 0.35;
       var home = (typeof homePlace === "function" ? homePlace() : "") + " " + (typeof homeBlob === "function" ? homeBlob() : "");
