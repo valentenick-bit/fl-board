@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1953;
+    window.BOARD_VER = 1954;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -21528,10 +21528,12 @@ function paintObservatories() { paintObsTable(); }
             }
             var phase = m.phase || "";
             if (!phase) {
-              if (m.alt > 1000 && m.spd > 150) phase = "Cruise";
-              else if (m.alt > 500) phase = "Climb/Desc";
-              else if (m.spd > 30) phase = "Taxi / Takeoff";
-              else phase = "Ground";
+              if (m.alt > 25000 && m.spd > 200) phase = "Cruise";
+              else if (m.alt > 10000) phase = "Climb";
+              else if (m.alt > 3000 && m.spd > 100) phase = "Descent";
+              else if (m.alt > 500) phase = "Approach";
+              else if (m.spd > 20) phase = "Taxi";
+              else phase = "Parked";
             }
             return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + (acDesc(m.type) || "—") + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + (m.dep && m.dep !== "—" ? fmtTime(m.dep) : (m.inbound ? "—" : "Est.")) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd ? m.spd : "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
               "<tr class=\"ac-detail\" id=\"ac-d-" + i + "\" hidden><td colspan=\"10\" style=\"font-size:13px;padding:8px 6px;background:rgba(42,157,143,.06)\">" +
@@ -21631,9 +21633,15 @@ function paintObservatories() { paintObsTable(); }
         var route = (m.origin || "—") + " → " + (m.dest || "—");
         var delay = type === "Arr" ? m.arrDelay : m.depDelay;
         var status = "—", statusColor = "inherit";
-        if (m.alt > 1000) { status = "Airborne"; statusColor = "#1e8449"; }
-        else if (m.alt > 0) { status = "Low / Climb"; statusColor = "#d68910"; }
-        else { status = "On ground"; statusColor = "inherit"; }
+        if (delay != null) {
+          // keep existing delay logic below
+        } else if (m.alt > 500) {
+          status = "En route";
+          statusColor = "#1e8449";
+        } else {
+          status = "At airport";
+          statusColor = "inherit";
+        }
         if (delay != null) {
           if (delay > 5) { status = "Delayed " + delay + "m"; statusColor = "#c0392b"; }
           else if (delay < -5) { status = "Early " + Math.abs(delay) + "m"; statusColor = "#d68910"; }
@@ -21641,10 +21649,12 @@ function paintObservatories() { paintObsTable(); }
         }
         var phase = m.phase || "";
             if (!phase) {
-              if (m.alt > 1000 && m.spd > 150) phase = "Cruise";
-              else if (m.alt > 500) phase = "Climb/Desc";
-              else if (m.spd > 30) phase = "Taxi / Takeoff";
-              else phase = "Ground";
+              if (m.alt > 25000 && m.spd > 200) phase = "Cruise";
+              else if (m.alt > 10000) phase = "Climb";
+              else if (m.alt > 3000 && m.spd > 100) phase = "Descent";
+              else if (m.alt > 500) phase = "Approach";
+              else if (m.spd > 20) phase = "Taxi";
+              else phase = "Parked";
             }
         var fa = "https://www.flightaware.com/live/flight/" + encodeURIComponent(m.call);
         return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + (acDesc(m.type) || "—") + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + (m.dep && m.dep !== "—" ? fmtTime(m.dep) : (m.inbound ? "—" : "Est.")) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd || "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
