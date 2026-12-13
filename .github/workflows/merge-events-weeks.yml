@@ -1,0 +1,87 @@
+name: Merge events week files
+
+on:
+  push:
+    paths:
+      - 'events-34223-week*.json'
+      - 'events-06074-week*.json'
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Merge week files into main events files
+        run: |
+          python3 << 'PY'
+          import json, glob, os
+          from datetime import datetime
+
+          def merge_for_zip(zip_code):
+              week_files = sorted(glob.glob(f"events-{zip_code}-week*.json"))
+              if not week_files:
+                  print(f"No week files for {zip_code}")
+                  return
+              all_events = []
+              updated = None
+              place = None
+              pin = None
+              for wf in week_files:
+                  try:
+                      with open(wf) as f:
+                          data = json.load(f)
+                      events = data.get("events", [])
+                      all_events.extend(events)
+                      if data.get("updated"):
+                          updated = data["updated"]
+                      if data.get("place"):
+                          place = data["place"]
+                      if data.get("pin"):
+                          pin = data["pin"]
+                  except Exception as e:
+                      print(f"Error reading {wf}: {e}")
+              # Dedupe by title + when
+              seen = set()
+              unique = []
+              for e in all_events:
+                  key = (e.get("title") or e.get("sum") or "", e.get("when") or "")
+                  if key not in seen and key[0]:
+                      seen.add(key)
+                      unique.append(e)
+              unique.sort(key=lambda e: e.get("when") or "")
+              out = {
+                  "updated": updated or datetime.utcnow().isoformat() + "Z",
+                  "place": place or "",
+                  "pin": pin or {},
+                  "source": "merged from week files",
+                  "events": unique
+              }
+              out_path = f"events-{zip_code}.json"
+              with open(out_path, "w") as f:
+                  json.dump(out, f, indent=2)
+              print(f"Wrote {out_path} with {len(unique)} events from {len(week_files)} week files")
+
+          merge_for_zip("34223")
+          merge_for_zip("06074")
+          PY
+
+      - name: Commit merged files if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add events-34223.json events-06074.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Merge events week files into main events-{zip}.json"
+            git push
+          fi
