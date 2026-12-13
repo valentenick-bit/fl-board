@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1952;
+    window.BOARD_VER = 1953;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -21394,6 +21394,25 @@ function paintObservatories() { paintObsTable(); }
         var distUnit = metric ? "km" : "mi";
         var distCap = metric ? 400 : 250;
         var airlines = { AAL:"American", DAL:"Delta", UAL:"United", SWA:"Southwest", JBU:"JetBlue", ASA:"Alaska", FFT:"Frontier", NKS:"Spirit", SKW:"SkyWest", RPA:"Republic", EDV:"Endeavor", JIA:"PSA", ASH:"Mesa", GJS:"GoJet", BWA:"Caribbean", VXP:"Avelo", MXY:"Breeze", HAL:"Hawaiian", FDX:"FedEx", UPS:"UPS", GTI:"Atlas", ABX:"ABX", ATN:"Air Transport", NCR:"National", SCX:"Sun Country", ROU:"Rouge", ACA:"Air Canada", WJA:"WestJet", BAW:"British", AFR:"Air France", DLH:"Lufthansa", KLM:"KLM", UAE:"Emirates", QFA:"Qantas", ANA:"ANA", JAL:"Japan", CCA:"Air China", CES:"China Eastern", CSN:"China Southern", SIA:"Singapore", THA:"Thai", AAR:"Asiana", KAL:"Korean", EVA:"EVA", CAL:"China Airlines", AMX:"Aeromexico", AVA:"Avianca", CMP:"Copa", TAM:"LATAM", LAN:"LATAM", GLO:"Gol", AZA:"ITA", IBE:"Iberia", SAS:"SAS", FIN:"Finnair", AEE:"Aegean", ELY:"El Al", ETH:"Ethiopian", SAA:"South African", QTR:"Qatar", ETD:"Etihad", SVA:"Saudia", GFA:"Gulf Air", OMA:"Oman", RJA:"Royal Jordanian", MEA:"MEA", IRA:"Iran Air", PIA:"PIA", AIC:"Air India", VTI:"Vistara", IGO:"IndiGo", SLI:"SpiceJet", TGW:"Scoot", JST:"Jetstar", VOZ:"Virgin Australia", ANZ:"Air NZ", PAL:"Philippine", CPA:"Cathay", HKE:"HK Express", CXA:"Xiamen", CHH:"Hainan", CSZ:"Shenzhen", CDC:"Loong", DK:"Sunclass", NAX:"Norwegian", WZZ:"Wizz", RYR:"Ryanair", EZY:"easyJet", VL:"Vueling", TOM:"TUI", EXS:"Jet2", TCX:"Thomas Cook" };
+        
+        var acTypes = {
+          B738:"Boeing 737-800", B737:"Boeing 737-700", B739:"Boeing 737-900", B38M:"Boeing 737 MAX 8", B39M:"Boeing 737 MAX 9",
+          B744:"Boeing 747-400", B748:"Boeing 747-8", B77W:"Boeing 777-300ER", B772:"Boeing 777-200", B788:"Boeing 787-8", B789:"Boeing 787-9", B78X:"Boeing 787-10",
+          A320:"Airbus A320", A321:"Airbus A321", A319:"Airbus A319", A20N:"Airbus A320neo", A21N:"Airbus A321neo", A332:"Airbus A330-200", A333:"Airbus A330-300", A339:"Airbus A330-900", A359:"Airbus A350-900", A35K:"Airbus A350-1000", A388:"Airbus A380",
+          E175:"Embraer 175", E170:"Embraer 170", E190:"Embraer 190", E195:"Embraer 195", E75L:"Embraer 175", E75S:"Embraer 175",
+          CRJ2:"CRJ-200", CRJ7:"CRJ-700", CRJ9:"CRJ-900", CRJX:"CRJ-1000",
+          C172:"Cessna 172", C182:"Cessna 182", C208:"Cessna 208", C310:"Cessna 310", C402:"Cessna 402",
+          PA28:"Piper PA-28", PA32:"Piper PA-32", PA34:"Piper Seneca",
+          SR22:"Cirrus SR22", SR20:"Cirrus SR20",
+          DA40:"Diamond DA40", DA42:"Diamond DA42",
+          BE20:"Beech 200", BE36:"Beech Bonanza", BE58:"Beech Baron",
+          MD80:"MD-80", MD11:"MD-11", B752:"Boeing 757-200", B763:"Boeing 767-300", B764:"Boeing 767-400"
+        };
+        function acDesc(code) {
+          var c = String(code || "").toUpperCase().trim();
+          return acTypes[c] || c || "—";
+        }
+
         function airName(call) {
           var raw = String(call || "").toUpperCase().trim();
           var c = raw.replace(/[^A-Z]/g, "").slice(0, 3);
@@ -21509,10 +21528,12 @@ function paintObservatories() { paintObsTable(); }
             }
             var phase = m.phase || "";
             if (!phase) {
-              if (m.alt > 500) phase = (m.spd > 100 ? "Airborne" : "Climb/Desc");
+              if (m.alt > 1000 && m.spd > 150) phase = "Cruise";
+              else if (m.alt > 500) phase = "Climb/Desc";
+              else if (m.spd > 30) phase = "Taxi / Takeoff";
               else phase = "Ground";
             }
-            return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + (m.type || "—") + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + fmtTime(m.dep) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd ? m.spd : "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
+            return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + (acDesc(m.type) || "—") + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + (m.dep && m.dep !== "—" ? fmtTime(m.dep) : (m.inbound ? "—" : "Est.")) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd ? m.spd : "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
               "<tr class=\"ac-detail\" id=\"ac-d-" + i + "\" hidden><td colspan=\"10\" style=\"font-size:13px;padding:8px 6px;background:rgba(42,157,143,.06)\">" +
               m.origin + " → " + m.dest + " · " + Math.round(m.dist) + " mi · <a href=\"" + fa + "\" target=\"_blank\" rel=\"noopener\">FlightAware</a> · <a href=\"" + adsb + "\" target=\"_blank\" rel=\"noopener\">ADS-B</a></td></tr>";
           }).join("");
@@ -21610,8 +21631,9 @@ function paintObservatories() { paintObsTable(); }
         var route = (m.origin || "—") + " → " + (m.dest || "—");
         var delay = type === "Arr" ? m.arrDelay : m.depDelay;
         var status = "—", statusColor = "inherit";
-        if (m.alt > 500 && !delay) { status = "Airborne"; statusColor = "#1e8449"; }
-        else if (m.alt <= 500 && !delay) { status = "On ground"; statusColor = "inherit"; }
+        if (m.alt > 1000) { status = "Airborne"; statusColor = "#1e8449"; }
+        else if (m.alt > 0) { status = "Low / Climb"; statusColor = "#d68910"; }
+        else { status = "On ground"; statusColor = "inherit"; }
         if (delay != null) {
           if (delay > 5) { status = "Delayed " + delay + "m"; statusColor = "#c0392b"; }
           else if (delay < -5) { status = "Early " + Math.abs(delay) + "m"; statusColor = "#d68910"; }
@@ -21619,11 +21641,13 @@ function paintObservatories() { paintObsTable(); }
         }
         var phase = m.phase || "";
             if (!phase) {
-              if (m.alt > 500) phase = (m.spd > 100 ? "Airborne" : "Climb/Desc");
+              if (m.alt > 1000 && m.spd > 150) phase = "Cruise";
+              else if (m.alt > 500) phase = "Climb/Desc";
+              else if (m.spd > 30) phase = "Taxi / Takeoff";
               else phase = "Ground";
             }
         var fa = "https://www.flightaware.com/live/flight/" + encodeURIComponent(m.call);
-        return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + (m.type || "—") + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + fmtTime(m.dep) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd || "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
+        return "<tr class=\"ac-row\" data-i=\"" + i + "\" style=\"cursor:pointer\"><td>" + (m.airline || "—") + "</td><td>" + m.call + "</td><td>" + (acDesc(m.type) || "—") + "</td><td>" + route + "</td><td>" + city + "</td><td>" + phase + "</td><td style=\"color:" + statusColor + ";font-weight:700\">" + status + "</td><td>" + (m.dep && m.dep !== "—" ? fmtTime(m.dep) : (m.inbound ? "—" : "Est.")) + "</td><td>" + fmtTime(m.arr) + "</td><td>" + (m.alt ? m.alt.toLocaleString() : "—") + "</td><td>" + (m.spd || "—") + "</td><td>" + (m.hdg ? Math.round(m.hdg) + "°" : "—") + "</td></tr>" +
           "<tr class=\"ac-detail\" id=\"ac-d-" + i + "\" hidden><td colspan=\"11\" style=\"font-size:13px;padding:8px 6px;background:rgba(42,157,143,.06)\">" + m.origin + " → " + m.dest + " · <a href=\"" + fa + "\" target=\"_blank\" rel=\"noopener\">FlightAware</a></td></tr>";
       }).join("");
       body.innerHTML = "<table class=\"ap-board\">" + th + tr + "</table>";
