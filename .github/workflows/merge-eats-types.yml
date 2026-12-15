@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Merge type files into main eats files
+      - name: Merge type files into main eats files (safe)
         run: |
           python3 << 'PY'
           import json, glob, os
@@ -34,12 +34,15 @@ jobs:
 
           KINDS = ["american","pizza","seafood","mexican","italian","coffee","cafe","steak","bbq","chinese","thai","japanese","indian","other"]
 
+          def current_count(fname):
+              try:
+                  with open(fname) as f:
+                      return len(json.load(f).get("places", []))
+              except:
+                  return 0
+
           def merge_for_pin(prefix):
-              files = []
-              for k in KINDS:
-                  f = f"{prefix}-{k}.json"
-                  if os.path.exists(f):
-                      files.append(f)
+              files = [f"{prefix}-{k}.json" for k in KINDS if os.path.exists(f"{prefix}-{k}.json")]
               if not files:
                   print(f"No type files for {prefix}")
                   return
@@ -52,13 +55,10 @@ jobs:
                           data = json.load(fh)
                       places = data.get("places", [])
                       all_places.extend(places)
-                      if data.get("updated"):
-                          updated = data["updated"]
-                      if data.get("pin"):
-                          pin = data["pin"]
+                      if data.get("updated"): updated = data["updated"]
+                      if data.get("pin"): pin = data["pin"]
                   except Exception as e:
-                      print(f"Error reading {tf}: {e}")
-              # Dedupe by name
+                      print(f"Error {tf}: {e}")
               seen = set()
               unique = []
               for p in all_places:
@@ -66,21 +66,25 @@ jobs:
                   if key and key not in seen:
                       seen.add(key)
                       unique.append(p)
+              main = f"{prefix}.json"
+              prev = current_count(main)
+              if len(unique) < 40 or (prev >= 50 and len(unique) < prev - 5):
+                  print(f"Merge too thin for {prefix} ({len(unique)} vs prev {prev}). Skipping.")
+                  return
               out = {
-                  "pin": pin or prefix.replace("eats-","").replace("_",",").replace("-",","),
+                  "pin": pin or "",
                   "updated": updated or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                   "source": "merged from type files",
                   "places": unique
               }
-              out_path = f"{prefix}.json"
-              with open(out_path, "w") as fh:
+              with open(main, "w") as fh:
                   json.dump(out, fh, indent=2)
-              print(f"Wrote {out_path} with {len(unique)} places from {len(files)} type files")
+              print(f"Wrote {main} with {len(unique)} places")
 
           merge_for_pin("eats-41.85_-72.52")
           merge_for_pin("eats-27.00_-82.37")
           PY
-      - name: Commit merged files if changed
+      - name: Commit if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
