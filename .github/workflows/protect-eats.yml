@@ -1,0 +1,54 @@
+name: Protect restaurant files
+on:
+  push:
+    paths:
+      - eats-41.85_-72.52.json
+      - eats-27.00_-82.37.json
+    branches:
+      - main
+permissions:
+  contents: write
+jobs:
+  protect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+      - name: Restore if thin
+        run: |
+          python3 << 'PY'
+          import json, subprocess
+          def count(f):
+              try:
+                  with open(f) as fh:
+                      return len(json.load(fh).get("places", []))
+              except:
+                  return 0
+          def best_prev(f):
+              best = 0
+              best_c = None
+              for i in range(1, 10):
+                  r = subprocess.run(["git", "show", f"HEAD~{i}:{f}"], capture_output=True, text=True)
+                  if r.returncode == 0:
+                      try:
+                          c = len(json.loads(r.stdout).get("places", []))
+                          if c > best:
+                              best = c
+                              best_c = f"HEAD~{i}"
+                      except:
+                          pass
+              return best, best_c
+          for fname in ["eats-41.85_-72.52.json", "eats-27.00_-82.37.json"]:
+              cur = count(fname)
+              prev, commit = best_prev(fname)
+              print(f"{fname}: current={cur}, best_prev={prev}")
+              if cur < 40 and prev >= 50:
+                  print(f"THIN DETECTED on {fname}. Restoring from {commit}.")
+                  subprocess.run(["git", "checkout", commit, "--", fname])
+                  subprocess.run(["git", "config", "user.name", "github-actions[bot]"])
+                  subprocess.run(["git", "config", "user.email", "github-actions[bot]@users.noreply.github.com"])
+                  subprocess.run(["git", "add", fname])
+                  subprocess.run(["git", "commit", "-m", f"Restore {fname} (was {cur}, had {prev})"])
+                  subprocess.run(["git", "push"])
+          PY
