@@ -1,0 +1,93 @@
+name: Merge restaurant type files
+on:
+  push:
+    paths:
+      - 'eats-*-american.json'
+      - 'eats-*-pizza.json'
+      - 'eats-*-seafood.json'
+      - 'eats-*-mexican.json'
+      - 'eats-*-italian.json'
+      - 'eats-*-coffee.json'
+      - 'eats-*-cafe.json'
+      - 'eats-*-steak.json'
+      - 'eats-*-bbq.json'
+      - 'eats-*-chinese.json'
+      - 'eats-*-thai.json'
+      - 'eats-*-japanese.json'
+      - 'eats-*-indian.json'
+      - 'eats-*-other.json'
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Merge type files into main eats files
+        run: |
+          python3 << 'PY'
+          import json, glob, os
+          from datetime import datetime, timezone
+
+          KINDS = ["american","pizza","seafood","mexican","italian","coffee","cafe","steak","bbq","chinese","thai","japanese","indian","other"]
+
+          def merge_for_pin(prefix):
+              files = []
+              for k in KINDS:
+                  f = f"{prefix}-{k}.json"
+                  if os.path.exists(f):
+                      files.append(f)
+              if not files:
+                  print(f"No type files for {prefix}")
+                  return
+              all_places = []
+              updated = None
+              pin = None
+              for tf in files:
+                  try:
+                      with open(tf) as fh:
+                          data = json.load(fh)
+                      places = data.get("places", [])
+                      all_places.extend(places)
+                      if data.get("updated"):
+                          updated = data["updated"]
+                      if data.get("pin"):
+                          pin = data["pin"]
+                  except Exception as e:
+                      print(f"Error reading {tf}: {e}")
+              # Dedupe by name
+              seen = set()
+              unique = []
+              for p in all_places:
+                  key = (p.get("name") or "").lower().strip()
+                  if key and key not in seen:
+                      seen.add(key)
+                      unique.append(p)
+              out = {
+                  "pin": pin or prefix.replace("eats-","").replace("_",",").replace("-",","),
+                  "updated": updated or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  "source": "merged from type files",
+                  "places": unique
+              }
+              out_path = f"{prefix}.json"
+              with open(out_path, "w") as fh:
+                  json.dump(out, fh, indent=2)
+              print(f"Wrote {out_path} with {len(unique)} places from {len(files)} type files")
+
+          merge_for_pin("eats-41.85_-72.52")
+          merge_for_pin("eats-27.00_-82.37")
+          PY
+      - name: Commit merged files if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add eats-41.85_-72.52.json eats-27.00_-82.37.json
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Merge restaurant type files into main eats-*.json"
+            git push
+          fi
