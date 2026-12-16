@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1957;
+    window.BOARD_VER = 1958;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -20209,9 +20209,23 @@ function paintObservatories() { paintObsTable(); }
         f.etaMs = Number(f.arriveMs);
       }
     }
+    var AIRLINE_NAMES = {
+      "MX": "Breeze", "WN": "Southwest", "AA": "American", "UA": "United", "DL": "Delta",
+      "B6": "JetBlue", "NK": "Spirit", "AS": "Alaska", "F9": "Frontier", "G4": "Allegiant",
+      "SY": "Sun Country", "HA": "Hawaiian", "AC": "Air Canada", "WS": "WestJet"
+    };
+    function flightAirlineName(f) {
+      var code = (typeof parseFlightCode === "function" && parseFlightCode(f).iata) || "";
+      if (!code) {
+        var m = String(f.flight || "").toUpperCase().match(/\b([A-Z]{2})\b/);
+        code = m ? m[1] : "";
+      }
+      return AIRLINE_NAMES[code] || "";
+    }
     function paintOneFlight(f, live) {
       var who = f.who || "";
       var num = f.flight || "";
+      var airline = flightAirlineName(f);
       var path = (f.from && f.to) ? (f.from + " → " + f.to) : (f.from || f.to || "");
       var when = f.when || "";
       var tm = flightWhenMs(f);
@@ -20232,7 +20246,7 @@ function paintObservatories() { paintObsTable(); }
         '<span class="' + tagClass + '">' + (st || "Live") + "</span>";
       if (eta) pills += '<span class="place-tag place-bw">' + eta + "</span>";
       if (f.gate) pills += '<span class="kind-tag">Gate ' + f.gate + "</span>";
-      var title = [who, num].filter(Boolean).join(" · ") || "Flight";
+      var title = [who, airline, num].filter(Boolean).join(" · ") || "Flight";
       if (f.aircraftType) title += " · " + f.aircraftType;
       var whenLine = when || "";
       if (!isNaN(tm)) {
