@@ -3,22 +3,23 @@ name: Merge events week files
 on:
   push:
     paths:
-      - 'events-34223-week*.json'
-      - 'events-06074-week*.json'
+      - 'events-*-week*.json'
     branches:
       - main
-  workflow_dispatch:
 
-permissions:
-  contents: write
+concurrency:
+  group: merge-events-weeks
+  cancel-in-progress: false
 
 jobs:
   merge:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Merge week files into main events files
         run: |
@@ -78,6 +79,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main || true
           git add events-34223.json events-06074.json
           if git diff --cached --quiet; then
             echo "No changes to commit"
