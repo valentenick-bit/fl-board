@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1964;
+    window.BOARD_VER = 1965;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -23368,17 +23368,13 @@ function paintTakeoutDeals() {
           if (/newsletter/i.test(e.src || "") || /beach\s*walk|capri club|high tide tiki|card room/i.test(blob)) e.inside = true;
           var t0 = normEntTitle(e.sum);
           var day = e.when ? new Date(e.when).toDateString() : "";
-          var place = locKeyEnt(e);
           var hit = -1;
           for (var i = 0; i < out.length; i++) {
             var o = out[i];
             var od = o.when ? new Date(o.when).toDateString() : "";
             if (od !== day) continue;
-            if (!titlesOverlap(t0, normEntTitle(o.sum))) continue;
-            var samePlace = !place || !locKeyEnt(o) || locKeyEnt(o) === place;
-            if (!samePlace && t0 !== normEntTitle(o.sum) && !(t0.length >= 8 && normEntTitle(o.sum).indexOf(t0.slice(0, 8)) >= 0)) continue;
-            hit = i;
-            break;
+            var ot = normEntTitle(o.sum);
+            if (t0 === ot || titlesOverlap(t0, ot)) { hit = i; break; }
           }
           if (hit < 0) out.push(e);
           else if (scoreEntKeep(e) > scoreEntKeep(out[hit])) out[hit] = e;
@@ -23636,7 +23632,6 @@ function paint() {
             function loadLocal(done) {
         var zipNow = String((typeof getSet === "function" && getSet().zip) || "").replace(/\D/g, "").slice(0, 5);
         var names = [];
-        names.push("events.json");
         if (zipNow.length === 5) {
           names.push("events-" + zipNow + ".json");
           for (var w = 1; w <= 4; w++) names.push("events-" + zipNow + "-week" + w + ".json");
