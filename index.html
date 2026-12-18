@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1965;
+    window.BOARD_VER = 1966;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -23419,7 +23419,10 @@ function paint() {
         });
         merged.forEach(function (e) { e.live = isLiveMusic(e.sum, e.loc, e.desc); });
         window.__entAll = merged;
-        if (typeof enrichEventDistances === "function") enrichEventDistances(merged);
+        if (typeof enrichEventDistances === "function") {
+          clearTimeout(window.__enrichTimer);
+          window.__enrichTimer = setTimeout(function () { enrichEventDistances(merged); }, 2000);
+        }
         paintToday();
         if (typeof writeGreetingCard === "function") try { writeGreetingCard(); } catch (eG) {}
         if (!merged.length) {
@@ -23641,6 +23644,7 @@ function paint() {
         var gotZip = false;
         function next(i) {
           if (i >= urls.length) {
+            try { paint(); } catch (eP) {}
             if (!bag.local || !bag.local.length) {
               var place = typeof homePlace === "function" ? homePlace() : "";
               var lat = typeof homeLat === "function" ? homeLat() : 0;
@@ -23695,7 +23699,6 @@ function paint() {
                 if (fromZipFile) gotZip = true;
               }
               if (typeof noteFeed === "function") noteFeed("local-events", true, (bag.local && bag.local.length || 0) + " researched · " + ((d && d.updated) || "") + (fromZipFile ? " · zip file" : ""));
-              try { paint(); } catch (eP) {}
             }
             next(i + 1);
           }).catch(function () { next(i + 1); });
