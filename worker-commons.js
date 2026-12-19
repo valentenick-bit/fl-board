@@ -533,6 +533,17 @@ export default {
       }
     }
 
+    if (url.pathname === "/fdle") {
+      const hdr = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" };
+      const target = "https://mepic.fdle.state.fl.us/AllCurrentAlerts.asp";
+      try {
+        const r = await fetch(target, { headers: { "User-Agent": "CommonsBoard/1.0" }, cf: { cacheTtl: 60 } });
+        return new Response(await r.text(), { status: r.ok ? 200 : r.status, headers: hdr });
+      } catch (e) {
+        return new Response(String(e && e.message || e), { status: 502, headers: hdr });
+      }
+    }
+
     if (url.pathname === "/ics") {
       const id = url.searchParams.get("c") === "eng" ? ENG : BW;
       const src = "https://calendar.google.com/calendar/ical/" + encodeURIComponent(id) + "/public/basic.ics";

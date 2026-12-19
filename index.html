@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1979;
+    window.BOARD_VER = 1980;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -34850,19 +34850,6 @@ function homeCountyGuess() {
       }
       function finishFdle(html) {
         parseFdle(html || "").forEach(add);
-        // Statewide Florida AMBER fallback when FDLE scrape is blocked
-        if (typeof homeState === "function" && homeState() === "FL") {
-          var now = Date.now();
-          var amberUntil = Date.parse("2026-12-26T23:59:00Z");
-          if (now < amberUntil) {
-            add({
-              kind: "amber",
-              title: "AMBER · Miller, Brittany",
-              body: "Last seen Port St. Lucie, FL (12/18). 11-year-old, navy Care Bears pajamas. Call 911 if you see her. Source: FDLE.",
-              src: "fdle"
-            });
-          }
-        }
         paintCivic(items);
       }
       function nextNws(i) {
@@ -34870,7 +34857,9 @@ function homeCountyGuess() {
           var st = typeof homeState === "function" ? homeState() : "";
           if (st !== "FL") { paintCivic(items); return; }
           var fdle = "https://mepic.fdle.state.fl.us/AllCurrentAlerts.asp";
+          var worker = (location && location.origin && location.origin.indexOf("workers.dev") >= 0) ? location.origin : "https://commons.valente-nick.workers.dev";
           var urls = [
+            worker + "/fdle",
             "https://api.allorigins.win/raw?url=" + encodeURIComponent(fdle),
             "https://corsproxy.io/?" + encodeURIComponent(fdle)
           ];
