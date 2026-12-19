@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1977;
+    window.BOARD_VER = 1978;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -34760,21 +34760,23 @@ function homeCountyGuess() {
         var m = html.match(sec.re);
         if (!m) return;
         var chunk = m[1];
-        var rows = chunk.split(/Missing Since/i);
-        rows.forEach(function (row) {
-          if (!recent(row)) return;
-          var city = (row.match(/([A-Z][a-zA-Z .]+),\s*FL/) || [])[1] || "";
-          var name = (row.match(/\n\s*([A-Z][a-zA-Z' -]+,\s*[A-Z][a-zA-Z' -]+)/) || [])[1] || "Missing person";
-          var blob = (name + " " + city + " " + row).slice(0, 400);
-          if (sec.kind !== "amber" && sec.kind !== "blue" && !civicNearHome(blob)) return;
-          if ((sec.kind === "amber" || sec.kind === "blue") && !recent(row)) return;
+        // Table rows: date in one cell, name (Last, First) in next, city at end
+        var rowRe = /<tr[\s\S]*?<td[^>]*>[\s\S]*?(\d{1,2}\/\d{1,2}\/\d{4})[\s\S]*?<td[^>]*>[\s\S]*?<u>\s*([^<]+?)\s*<\/u>[\s\S]*?<td[^>]*class="TableDataCell[^"]*"[^>]*>[\s\S]*?([A-Z][a-zA-Z .]+),\s*FL/gi;
+        var rm;
+        while ((rm = rowRe.exec(chunk)) !== null) {
+          var date = rm[1];
+          var name = (rm[2] || "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+          var city = (rm[3] || "").replace(/\s+/g, " ").trim();
+          if (!recent(date)) continue;
+          var blob = (name + " " + city).toLowerCase();
+          if (sec.kind !== "amber" && sec.kind !== "blue" && !civicNearHome(blob)) continue;
           out.push({
             kind: sec.kind,
-            title: sec.kind.toUpperCase() + " · " + name.replace(/\s+/g, " ").trim(),
+            title: sec.kind.toUpperCase() + " · " + name,
             body: (city ? ("Last seen " + city + ", FL. ") : "") + "Call 911 if you see them. Source: FDLE.",
             src: "fdle"
           });
-        });
+        }
       });
       return out;
     }
