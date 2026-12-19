@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1981;
+    window.BOARD_VER = 1982;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -8149,7 +8149,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         zones: { label: "Zones", note: "NWS marine zones around the pin", url: "", chart: false }
       };
             if (!views[id]) id = "waves";
-      if (id !== "alerts" && window.__alertsMap && window.__ripMap.map) {
+      if (id !== "alerts" && window.__alertsMap && window.__alertsMap.map) {
         try { window.__alertsMap.map.remove(); } catch (eR) {}
         window.__alertsMap = null;
         var ripHost = document.getElementById("sea-chart");
@@ -8455,17 +8455,32 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         [80, 300].forEach(function (ms) { setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, ms); });
       }
       var st = typeof homeState === "function" ? homeState() : "FL";
-      var url = "https://api.weather.gov/alerts/active?area=" + encodeURIComponent(st || "FL");
-      fetch(url, { headers: { Accept: "application/geo+json" } })
-        .then(function (r) { return r.ok ? r.json() : { features: [] }; })
-        .then(function (data) {
-          var marine = { type: "FeatureCollection", features: (data.features || []).filter(function (f) {
-            var ev = String((f.properties && f.properties.event) || "").toLowerCase();
-            return /rip|small craft|gale|high surf|coastal|beach|marine|special marine|hazardous seas|rough bar/.test(ev);
-          }) };
-          draw(window.__alertsMap.map, marine);
-        })
-        .catch(function () { if (note) note.textContent = "Alerts unavailable"; });
+      var point = (typeof homeLat === "function" && typeof homeLon === "function") ? (homeLat().toFixed(4) + "," + homeLon().toFixed(4)) : "";
+      var urls = [];
+      if (point) urls.push("https://api.weather.gov/alerts/active?point=" + point);
+      urls.push("https://api.weather.gov/alerts/active?area=" + encodeURIComponent(st || "FL"));
+      var worker = (location && location.origin && location.origin.indexOf("workers.dev") >= 0) ? location.origin : "https://commons.valente-nick.workers.dev";
+      urls.push(worker + "/nws-alerts?area=" + encodeURIComponent(st || "FL"));
+      function tryNext(i) {
+        if (i >= urls.length) { if (note) note.textContent = "Alerts unavailable"; return; }
+        fetch(urls[i], { headers: { Accept: "application/geo+json" } })
+          .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+          .then(function (data) {
+            var feats = (data.features || []).filter(function (f) {
+              var ev = String((f.properties && f.properties.event) || "").toLowerCase();
+              return /rip|small craft|gale|high surf|coastal|beach|marine|special marine|hazardous seas|rough bar|surf/.test(ev);
+            });
+            // If geometries are missing, drop a marker at the home pin for each alert
+            feats.forEach(function (f) {
+              if (!f.geometry) {
+                f.geometry = { type: "Point", coordinates: [lon, lat] };
+              }
+            });
+            draw(window.__alertsMap.map, { type: "FeatureCollection", features: feats });
+          })
+          .catch(function () { tryNext(i + 1); });
+      }
+      tryNext(0);
     }
     function paintRipMap(el, latN, lonN, note) {
       if (!window.L) { var args = arguments; window.__ensureLeaflet().then(function(){ paintRipMap.apply(null, args); }); return; }
