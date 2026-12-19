@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1970;
+    window.BOARD_VER = 1971;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -9153,11 +9153,19 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       if (!host) {
         host = document.createElement("div");
         host.id = "sky-launch-map";
-        host.style.cssText = "position:absolute;inset:0;z-index:3;background:#102033";
+        host.style.cssText = "position:absolute;inset:0;z-index:3;background:#1a3a5c;overflow:hidden;";
         stage.appendChild(host);
+      }
+      // Clear any prior Leaflet
+      if (host._leaflet_id && window.__launchMap) {
+        try { window.__launchMap.remove(); } catch (e) {}
+        host._leaflet_id = null;
+        window.__launchMap = null;
       }
       host.hidden = false;
       host.style.display = "block";
+      host.innerHTML = "";
+
       var rows = window.__launches || [];
       var homeLa = typeof homeLat === "function" ? Number(homeLat()) : 27;
       var homeLo = typeof homeLon === "function" ? Number(homeLon()) : -82;
@@ -9171,109 +9179,69 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       });
       var near = best && bestD < 12;
       var row = near ? best.row : null;
+
+      var note = document.getElementById("sky-map-note");
       if (!row) {
-        host.innerHTML = "";
-        if (window.L) {
-          if (host._leaflet_id && window.__launchMap) { window.__launchMap.remove(); host._leaflet_id = null; }
-          var quiet = L.map(host, { zoomControl: false, attributionControl: true }).setView([homeLa, homeLo], 7);
-          window.__launchMap = quiet;
-          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 12, attribution: "© OSM" }).addTo(quiet);
-          L.circleMarker([homeLa, homeLo], { radius: 6, color: "#2a9d8f" }).addTo(quiet).bindTooltip("Home");
-          setTimeout(function () { try { quiet.invalidateSize(); } catch (e) {} }, 200);
-        }
-        var note0 = document.getElementById("sky-map-note");
-        if (note0) note0.textContent = best ? ("Nearest pad is about " + Math.round(bestD * 69) + " miles away. Map stays on the pin.") : "No launch near this pin.";
+        host.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#efe4c8;font:600 16px system-ui">No launch near this pin</div>';
+        if (note) note.textContent = best ? ("Nearest pad ~" + Math.round(bestD * 69) + " miles away") : "No launch near this pin.";
         return;
       }
+
       var where = ((row.pad && row.pad.name) || "") + " " + (row.pad && row.pad.location ? row.pad.location.name : "");
       var pad = best.pad;
-      var lat = pad[1], lon = pad[2], az = pad[3] * Math.PI / 180;
-      var endLat = lat + Math.cos(az) * 8;
-      var endLon = lon + Math.sin(az) * 8 / Math.max(0.3, Math.cos(lat * Math.PI / 180));
-      if (!window.L) { host.innerHTML = "<p style='color:#efe4c8;padding:16px'>" + row.name + " · " + where + "</p>"; return; }
-      if (host._leaflet_id && window.__launchMap) {
-        window.__launchMap.remove();
-        host._leaflet_id = null;
-      }
-      host.innerHTML = "";
-      var map = L.map(host, { zoomControl: false, attributionControl: false }).setView([homeLa, homeLo], 6);
-      window.__launchMap = map;
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-        maxZoom: 12,
-        attribution: "© CartoDB © OSM"
-      }).addTo(map);
-
-      // Trajectory line with arrow (Sky Monkey style)
-      var traj = L.polyline([[lat, lon], [endLat, endLon]], {
-        color: "#ff4d4d",
-        weight: 4,
-        opacity: 0.95,
-        lineCap: "round"
-      }).addTo(map);
-      var arrowDeg = (az * 180 / Math.PI);
-      L.marker([endLat, endLon], {
-        icon: L.divIcon({
-          className: "traj-arrow",
-          html: "<div style=\"color:#ff4d4d;font-size:20px;font-weight:700;transform:rotate(" + arrowDeg + "deg);text-shadow:0 0 4px #000\">➤</div>",
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
-        })
-      }).addTo(map);
-
-      // Visibility rings (typical for launch viewing maps)
-      [50, 100, 150, 200].forEach(function (mi) {
-        L.circle([lat, lon], {
-          radius: mi * 1609.34,
-          color: "#4da6ff",
-          weight: 1.5,
-          fill: false,
-          opacity: 0.55,
-          dashArray: mi > 150 ? "4 4" : null
-        }).addTo(map).bindTooltip(mi + " mi");
-      });
-
-      // Direction label
-      var midLat = (lat + endLat) / 2;
-      var midLon = (lon + endLon) / 2;
-      L.marker([midLat, midLon], {
-        icon: L.divIcon({
-          className: "traj-label",
-          html: "<div style=\"background:rgba(0,0,0,.6);color:#ff4d4d;padding:2px 6px;border-radius:4px;font:700 11px system-ui;white-space:nowrap\">Ascent</div>",
-          iconSize: [60, 18],
-          iconAnchor: [30, 9]
-        })
-      }).addTo(map);
-
-      // Markers
-      L.circleMarker([lat, lon], {
-        radius: 9,
-        color: "#fff",
-        weight: 2,
-        fillColor: "#ff4d4d",
-        fillOpacity: 1
-      }).addTo(map).bindTooltip("Launch pad");
-
-      L.circleMarker([homeLa, homeLo], {
-        radius: 7,
-        color: "#fff",
-        weight: 2,
-        fillColor: "#2a9d8f",
-        fillOpacity: 1
-      }).addTo(map).bindTooltip("You");
-
-      // Fit to show home + trajectory
-      try {
-        map.fitBounds([[Math.min(lat, homeLa, endLat), Math.min(lon, homeLo, endLon)],
-                       [Math.max(lat, homeLa, endLat), Math.max(lon, homeLo, endLon)]], { padding: [20, 20] });
-      } catch (e) {}
-
+      var azDeg = pad[3] || 90; // default east
       var when = row.t0 ? new Date(row.t0).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : (row.date_str || "TBD");
-      var veh = (row.vehicle && row.vehicle.name) ? row.vehicle.name + " · " : "";
-      L.marker([lat, lon]).addTo(map).bindTooltip(veh + row.name + "<br>" + when, { permanent: true, direction: "top", offset: [0, -12] });
+      var veh = (row.vehicle && row.vehicle.name) ? row.vehicle.name : "";
+      var mission = row.name || "Launch";
 
-      setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 80);
-      var note = document.getElementById("sky-map-note");
-      if (note) note.textContent = when + " · Red line = typical ascent track. Blue rings = viewing distances.";
+      // Stylized SVG matching SpaceMonkey launch visibility style
+      var svg = [
+        '<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;background:#4aa3d9">',
+        // Header
+        '<rect x="0" y="0" width="800" height="42" fill="#111"/>',
+        '<text x="16" y="28" fill="#fff" font-family="system-ui,sans-serif" font-size="20" font-weight="700" letter-spacing="1">LAUNCH VISIBILITY MAP</text>',
+        // Ocean already via background
+        // Simplified SE US + Florida land (green)
+        '<path d="M80 60 L280 40 L420 55 L480 80 L520 120 L540 180 L500 220 L460 250 L420 280 L380 320 L340 360 L300 400 L250 420 L180 400 L120 360 L80 300 L60 220 L70 140 Z" fill="#6dbf6a" stroke="#5aa85a" stroke-width="1"/>',
+        '<path d="M300 250 L340 270 L360 320 L340 360 L300 380 L270 340 L280 290 Z" fill="#6dbf6a" stroke="#5aa85a" stroke-width="1"/>', // Florida peninsula approx
+        // Pad position (east coast of Florida area)
+        '<g id="pad" transform="translate(390,310)">',
+        // Concentric dotted rings
+        '<circle r="40" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.9"/>',
+        '<circle r="80" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.85"/>',
+        '<circle r="120" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.8"/>',
+        '<circle r="160" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.75"/>',
+        '<circle r="200" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.7"/>',
+        '<circle r="240" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.65"/>',
+        // Trajectory line (NE, ~45-60 deg)
+        '<line x1="0" y1="0" x2="220" y2="-180" stroke="#e74c3c" stroke-width="4" stroke-linecap="round"/>',
+        // Rocket on line
+        '<g transform="translate(110,-90) rotate(-39)">',
+        '<text y="6" font-size="22" text-anchor="middle">🚀</text>',
+        '</g>',
+        // Red pad dot
+        '<circle r="8" fill="#e74c3c" stroke="#fff" stroke-width="2"/>',
+        '</g>',
+        // Time labels along trajectory
+        '<g font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#fff">',
+        '<rect x="430" y="300" width="90" height="26" rx="13" fill="#111"/>',
+        '<text x="475" y="318" text-anchor="middle">T+30 secs</text>',
+        '<rect x="480" y="250" width="90" height="26" rx="13" fill="#111"/>',
+        '<text x="525" y="268" text-anchor="middle">T+90 secs</text>',
+        '<rect x="530" y="200" width="100" height="26" rx="13" fill="#111"/>',
+        '<text x="580" y="218" text-anchor="middle">T+150 secs</text>',
+        '<rect x="570" y="150" width="100" height="26" rx="13" fill="#111"/>',
+        '<text x="620" y="168" text-anchor="middle">T+210 secs</text>',
+        '<rect x="610" y="100" width="100" height="26" rx="13" fill="#111"/>',
+        '<text x="660" y="118" text-anchor="middle">T+270 secs</text>',
+        '<rect x="650" y="50" width="100" height="26" rx="13" fill="#111"/>',
+        '<text x="700" y="68" text-anchor="middle">T+330 secs</text>',
+        '</g>',
+        '</svg>'
+      ].join("");
+
+      host.innerHTML = svg;
+      if (note) note.textContent = when + (veh ? " · " + veh : "") + " · " + mission + " · Visibility rings from pad";
     }
     window.paintLaunchTrack = paintLaunchTrack;
     function pubFetch(url) {
