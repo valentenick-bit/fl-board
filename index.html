@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1982;
+    window.BOARD_VER = 1983;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -8427,7 +8427,13 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         var layer = L.geoJSON(data, {
           style: function (f) {
             var p = f.properties || {};
-            return { color: colorFor(p.event, p.severity), weight: 2, fillOpacity: 0.28, fillColor: colorFor(p.event, p.severity) };
+            var c = colorFor(p.event, p.severity);
+            return { color: c, weight: 2, fillOpacity: 0.28, fillColor: c };
+          },
+          pointToLayer: function (f, ll) {
+            var p = f.properties || {};
+            var c = colorFor(p.event, p.severity);
+            return L.circleMarker(ll, { radius: 14, color: c, fillColor: c, fillOpacity: 0.7, weight: 3 });
           },
           onEachFeature: function (f, lyr) {
             var p = f.properties || {};
@@ -8471,9 +8477,10 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
               return /rip|small craft|gale|high surf|coastal|beach|marine|special marine|hazardous seas|rough bar|surf/.test(ev);
             });
             // If geometries are missing, drop a marker at the home pin for each alert
-            feats.forEach(function (f) {
+            feats.forEach(function (f, i) {
               if (!f.geometry) {
-                f.geometry = { type: "Point", coordinates: [lon, lat] };
+                var off = (i - (feats.length - 1) / 2) * 0.04;
+                f.geometry = { type: "Point", coordinates: [lon + off, lat + off * 0.6] };
               }
             });
             draw(window.__alertsMap.map, { type: "FeatureCollection", features: feats });
