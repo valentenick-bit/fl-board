@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1987;
+    window.BOARD_VER = 1988;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -8490,29 +8490,38 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       var urls = [];
       if (point) urls.push("https://api.weather.gov/alerts/active?point=" + point);
       urls.push("https://api.weather.gov/alerts/active?area=" + encodeURIComponent(st || "FL"));
+      // Marine zones for Gulf coast (Small Craft Advisory lives here, not in area=FL)
+      if ((st || "FL") === "FL") urls.push("https://api.weather.gov/alerts/active?zone=GMZ830,GMZ836,GMZ850,GMZ853,GMZ856,GMZ870,GMZ873,GMZ876");
       var worker = (location && location.origin && location.origin.indexOf("workers.dev") >= 0) ? location.origin : "https://commons.valente-nick.workers.dev";
       urls.push(worker + "/nws-alerts?area=" + encodeURIComponent(st || "FL"));
-      function tryNext(i) {
-        if (i >= urls.length) { if (note) note.textContent = "Alerts unavailable"; return; }
-        fetch(urls[i], { headers: { Accept: "application/geo+json" } })
-          .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-          .then(function (data) {
-            var feats = (data.features || []).filter(function (f) {
-              var ev = String((f.properties && f.properties.event) || "").toLowerCase();
-              return /rip|small craft|gale|high surf|coastal|beach|marine|special marine|hazardous seas|rough bar|surf/.test(ev);
-            });
-            // If geometries are missing, drop a marker at the home pin for each alert
-            feats.forEach(function (f, i) {
-              if (!f.geometry) {
-                var off = (i - (feats.length - 1) / 2) * 0.04;
-                f.geometry = { type: "Point", coordinates: [lon + off, lat + off * 0.6] };
-              }
-            });
-            draw(window.__alertsMap.map, { type: "FeatureCollection", features: feats });
-          })
-          .catch(function () { tryNext(i + 1); });
+      var collected = [];
+      var done = 0;
+      function finish() {
+        var seen = {};
+        var feats = [];
+        collected.forEach(function (f) {
+          var id = (f.properties && f.properties.id) || (f.properties && f.properties.event + (f.properties.areaDesc || ""));
+          if (seen[id]) return;
+          seen[id] = true;
+          feats.push(f);
+        });
+        draw(window.__alertsMap.map, { type: "FeatureCollection", features: feats });
       }
-      tryNext(0);
+      urls.forEach(function (u) {
+        fetch(u, { headers: { Accept: "application/geo+json" } })
+          .then(function (r) { return r.ok ? r.json() : { features: [] }; })
+          .then(function (data) {
+            (data.features || []).forEach(function (f) {
+              var ev = String((f.properties && f.properties.event) || "").toLowerCase();
+              if (/rip|small craft|gale|high surf|coastal|beach|marine|special marine|hazardous seas|rough bar|surf/.test(ev)) collected.push(f);
+            });
+          })
+          .catch(function () {})
+          .then(function () {
+            done++;
+            if (done >= urls.length) finish();
+          });
+      });
     }
     function paintRipMap(el, latN, lonN, note) {
       if (!window.L) { var args = arguments; window.__ensureLeaflet().then(function(){ paintRipMap.apply(null, args); }); return; }
