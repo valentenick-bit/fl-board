@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1971;
+    window.BOARD_VER = 1972;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -9153,10 +9153,9 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       if (!host) {
         host = document.createElement("div");
         host.id = "sky-launch-map";
-        host.style.cssText = "position:absolute;inset:0;z-index:3;background:#1a3a5c;overflow:hidden;";
+        host.style.cssText = "position:absolute;inset:0;z-index:3;background:#071422;";
         stage.appendChild(host);
       }
-      // Clear any prior Leaflet
       if (host._leaflet_id && window.__launchMap) {
         try { window.__launchMap.remove(); } catch (e) {}
         host._leaflet_id = null;
@@ -9179,69 +9178,128 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       });
       var near = best && bestD < 12;
       var row = near ? best.row : null;
-
       var note = document.getElementById("sky-map-note");
       if (!row) {
         host.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#efe4c8;font:600 16px system-ui">No launch near this pin</div>';
-        if (note) note.textContent = best ? ("Nearest pad ~" + Math.round(bestD * 69) + " miles away") : "No launch near this pin.";
+        if (note) note.textContent = best ? ("Nearest pad ~" + Math.round(bestD * 69) + " mi") : "No launch near this pin.";
+        return;
+      }
+      if (!window.L) {
+        host.innerHTML = "<p style='color:#efe4c8;padding:16px'>Map library not ready</p>";
         return;
       }
 
-      var where = ((row.pad && row.pad.name) || "") + " " + (row.pad && row.pad.location ? row.pad.location.name : "");
       var pad = best.pad;
-      var azDeg = pad[3] || 90; // default east
+      var lat = pad[1], lon = pad[2];
+      var azDeg = pad[3] || 90;
+      var az = azDeg * Math.PI / 180;
+      // Trajectory end ~ 200 mi along azimuth
+      var distDeg = 3.2;
+      var endLat = lat + Math.cos(az) * distDeg;
+      var endLon = lon + Math.sin(az) * distDeg / Math.max(0.3, Math.cos(lat * Math.PI / 180));
+
+      var map = L.map(host, { zoomControl: false, attributionControl: false }).setView([lat, lon], 6);
+      window.__launchMap = map;
+      // Same tile style as planes map (OSM / Carto)
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 12, attribution: "© OSM" }).addTo(map);
+
+      // Header banner
+      var banner = L.control({ position: "topleft" });
+      banner.onAdd = function () {
+        var d = L.DomUtil.create("div");
+        d.innerHTML = '<div style="background:#111;color:#fff;font:700 14px system-ui;padding:6px 12px;letter-spacing:.5px;border-radius:0 0 6px 0">LAUNCH VISIBILITY MAP</div>';
+        return d;
+      };
+      banner.addTo(map);
+
+      // Concentric dotted white visibility rings from the pad (like the sample)
+      // Radii roughly match the visual spacing of the sample (growing outward)
+      var rings = [30, 60, 100, 140, 180, 220]; // miles
+      rings.forEach(function (mi) {
+        L.circle([lat, lon], {
+          radius: mi * 1609.34,
+          color: "#ffffff",
+          weight: 1.5,
+          dashArray: "4 6",
+          fill: false,
+          opacity: 0.85
+        }).addTo(map);
+      });
+
+      // Red trajectory line
+      var traj = L.polyline([[lat, lon], [endLat, endLon]], {
+        color: "#e74c3c",
+        weight: 4,
+        opacity: 0.95,
+        lineCap: "round"
+      }).addTo(map);
+
+      // Rocket icon on the trajectory (about 40% along)
+      var rocketLat = lat + (endLat - lat) * 0.4;
+      var rocketLon = lon + (endLon - lon) * 0.4;
+      var rocketIcon = L.divIcon({
+        className: "launch-rocket",
+        html: '<div style="font-size:22px;transform:rotate(' + (azDeg - 90) + 'deg);filter:drop-shadow(0 1px 2px #000)">🚀</div>',
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+      L.marker([rocketLat, rocketLon], { icon: rocketIcon, interactive: false }).addTo(map);
+
+      // Red pad marker
+      L.circleMarker([lat, lon], {
+        radius: 7,
+        color: "#fff",
+        weight: 2,
+        fillColor: "#e74c3c",
+        fillOpacity: 1
+      }).addTo(map).bindTooltip("Launch pad", { permanent: false });
+
+      // T+ time labels along the trajectory (sample style: black pills)
+      var times = [
+        { t: "T+30 secs", frac: 0.15 },
+        { t: "T+90 secs", frac: 0.30 },
+        { t: "T+150 secs", frac: 0.45 },
+        { t: "T+210 secs", frac: 0.60 },
+        { t: "T+270 secs", frac: 0.75 },
+        { t: "T+330 secs", frac: 0.90 }
+      ];
+      times.forEach(function (item) {
+        var tLat = lat + (endLat - lat) * item.frac;
+        var tLon = lon + (endLon - lon) * item.frac;
+        // Offset labels slightly to the side of the line
+        var offLat = tLat + 0.15;
+        var offLon = tLon + 0.25;
+        var labelIcon = L.divIcon({
+          className: "tplus-label",
+          html: '<div style="background:#111;color:#fff;font:700 12px system-ui;padding:3px 8px;border-radius:13px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.4)">' + item.t + '</div>',
+          iconSize: [90, 22],
+          iconAnchor: [45, 11]
+        });
+        L.marker([offLat, offLon], { icon: labelIcon, interactive: false }).addTo(map);
+      });
+
+      // Home marker
+      L.circleMarker([homeLa, homeLo], {
+        radius: 6,
+        color: "#fff",
+        weight: 2,
+        fillColor: "#2a9d8f",
+        fillOpacity: 1
+      }).addTo(map).bindTooltip("You");
+
+      // Fit to include pad, home, and trajectory end
+      try {
+        map.fitBounds([
+          [Math.min(lat, homeLa, endLat), Math.min(lon, homeLo, endLon)],
+          [Math.max(lat, homeLa, endLat), Math.max(lon, homeLo, endLon)]
+        ], { padding: [30, 30] });
+      } catch (e) {}
+
+      setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 80);
+
       var when = row.t0 ? new Date(row.t0).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : (row.date_str || "TBD");
-      var veh = (row.vehicle && row.vehicle.name) ? row.vehicle.name : "";
-      var mission = row.name || "Launch";
-
-      // Stylized SVG matching SpaceMonkey launch visibility style
-      var svg = [
-        '<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;background:#4aa3d9">',
-        // Header
-        '<rect x="0" y="0" width="800" height="42" fill="#111"/>',
-        '<text x="16" y="28" fill="#fff" font-family="system-ui,sans-serif" font-size="20" font-weight="700" letter-spacing="1">LAUNCH VISIBILITY MAP</text>',
-        // Ocean already via background
-        // Simplified SE US + Florida land (green)
-        '<path d="M80 60 L280 40 L420 55 L480 80 L520 120 L540 180 L500 220 L460 250 L420 280 L380 320 L340 360 L300 400 L250 420 L180 400 L120 360 L80 300 L60 220 L70 140 Z" fill="#6dbf6a" stroke="#5aa85a" stroke-width="1"/>',
-        '<path d="M300 250 L340 270 L360 320 L340 360 L300 380 L270 340 L280 290 Z" fill="#6dbf6a" stroke="#5aa85a" stroke-width="1"/>', // Florida peninsula approx
-        // Pad position (east coast of Florida area)
-        '<g id="pad" transform="translate(390,310)">',
-        // Concentric dotted rings
-        '<circle r="40" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.9"/>',
-        '<circle r="80" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.85"/>',
-        '<circle r="120" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.8"/>',
-        '<circle r="160" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.75"/>',
-        '<circle r="200" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.7"/>',
-        '<circle r="240" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.65"/>',
-        // Trajectory line (NE, ~45-60 deg)
-        '<line x1="0" y1="0" x2="220" y2="-180" stroke="#e74c3c" stroke-width="4" stroke-linecap="round"/>',
-        // Rocket on line
-        '<g transform="translate(110,-90) rotate(-39)">',
-        '<text y="6" font-size="22" text-anchor="middle">🚀</text>',
-        '</g>',
-        // Red pad dot
-        '<circle r="8" fill="#e74c3c" stroke="#fff" stroke-width="2"/>',
-        '</g>',
-        // Time labels along trajectory
-        '<g font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#fff">',
-        '<rect x="430" y="300" width="90" height="26" rx="13" fill="#111"/>',
-        '<text x="475" y="318" text-anchor="middle">T+30 secs</text>',
-        '<rect x="480" y="250" width="90" height="26" rx="13" fill="#111"/>',
-        '<text x="525" y="268" text-anchor="middle">T+90 secs</text>',
-        '<rect x="530" y="200" width="100" height="26" rx="13" fill="#111"/>',
-        '<text x="580" y="218" text-anchor="middle">T+150 secs</text>',
-        '<rect x="570" y="150" width="100" height="26" rx="13" fill="#111"/>',
-        '<text x="620" y="168" text-anchor="middle">T+210 secs</text>',
-        '<rect x="610" y="100" width="100" height="26" rx="13" fill="#111"/>',
-        '<text x="660" y="118" text-anchor="middle">T+270 secs</text>',
-        '<rect x="650" y="50" width="100" height="26" rx="13" fill="#111"/>',
-        '<text x="700" y="68" text-anchor="middle">T+330 secs</text>',
-        '</g>',
-        '</svg>'
-      ].join("");
-
-      host.innerHTML = svg;
-      if (note) note.textContent = when + (veh ? " · " + veh : "") + " · " + mission + " · Visibility rings from pad";
+      var veh = (row.vehicle && row.vehicle.name) ? row.vehicle.name + " · " : "";
+      if (note) note.textContent = when + " · " + veh + row.name + " · White rings = visibility from pad. Red line = ascent track.";
     }
     window.paintLaunchTrack = paintLaunchTrack;
     function pubFetch(url) {
