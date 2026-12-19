@@ -4770,7 +4770,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
           </div>
           <div class="sea-map-pills" id="sea-map-pills">
             <button type="button" data-sea-map="waves" class="on">Waves</button>
-            <button type="button" data-sea-map="rip">Rip</button>
+            <button type="button" data-sea-map="alerts">Alerts</button>
             <button type="button" data-sea-map="swell">Swell</button>
             <button type="button" data-sea-map="currents">Current</button>
             <button type="button" data-sea-map="sst">Sea temp</button>
@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1980;
+    window.BOARD_VER = 1981;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -8142,16 +8142,16 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         sst: { label: "Sea temp", note: "Sea-surface temperature, pinned on home", url: homeMarineOverlay("sst"), chart: false },
         wind: { label: "Wind", note: "Surface wind speed and direction at the home pin", url: homeMarineOverlay("wind"), chart: false },
         chart: { label: "Chart", note: "Depth marks and channels pinned on home", url: "", chart: true },
-        rip: { label: "Rip", note: "NWS 48-hour beach risk pinned on home", url: "", chart: false },
+        alerts: { label: "Alerts", note: "NWS marine alerts (rip, small craft, high surf, etc.)", url: "", chart: false },
         clarity: { label: "Clarity", note: "Ocean color near the pin", url: "", chart: false },
         ais: { label: "Traffic", note: "Live ships (AIS) around the home pin", url: homeVesselEmbed(), chart: false },
         buoys: { label: "Buoys", note: "NDBC stations near the pin. Tap a marker for readings.", url: "", chart: false },
         zones: { label: "Zones", note: "NWS marine zones around the pin", url: "", chart: false }
       };
             if (!views[id]) id = "waves";
-      if (id !== "rip" && window.__ripMap && window.__ripMap.map) {
-        try { window.__ripMap.map.remove(); } catch (eR) {}
-        window.__ripMap = null;
+      if (id !== "alerts" && window.__alertsMap && window.__ripMap.map) {
+        try { window.__alertsMap.map.remove(); } catch (eR) {}
+        window.__alertsMap = null;
         var ripHost = document.getElementById("sea-chart");
         if (ripHost) ripHost.innerHTML = "";
       }
@@ -8179,12 +8179,12 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         b.className = b.getAttribute("data-sea-map") === id ? "on" : "";
       });
       var aisBox = document.getElementById("sea-ais");
-      if (id === "rip") {
+      if (id === "alerts") {
         if (frame) { frame.classList.remove("on"); frame.style.display = "none"; }
         if (aisBox) { aisBox.hidden = true; aisBox.style.display = "none"; }
         if (chart) { chart.hidden = false; chart.classList.add("on"); chart.style.display = "block"; }
-        paintRipMap(chart, homeLat(), homeLon(), note);
-        if (typeof noteFeed === "function") noteFeed("sea-map", true, "rip");
+        paintAlertsMap(chart, homeLat(), homeLon(), note);
+        if (typeof noteFeed === "function") noteFeed("sea-map", true, "alerts");
         return;
       }
       if (id === "clarity") {
@@ -8406,6 +8406,66 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         [80, 300].forEach(function (ms) { setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, ms); });
       }
       if (note) note.textContent = "NWS marine zones · " + (typeof homePlace === "function" ? homePlace() : "home");
+    }
+    function paintAlertsMap(el, latN, lonN, note) {
+      if (!window.L) { var args = arguments; window.__ensureLeaflet().then(function(){ paintAlertsMap.apply(null, args); }); return; }
+      if (!el || typeof L === "undefined") return;
+      var lat = Number(latN), lon = Number(lonN);
+      if (!isFinite(lat) || !isFinite(lon)) return;
+      function colorFor(ev, sev) {
+        var e = String(ev || "").toLowerCase();
+        if (/rip current/.test(e)) return "#e07a5f";
+        if (/small craft|gale|hazardous seas/.test(e)) return "#f2c14e";
+        if (/high surf|coastal flood|beach/.test(e)) return "#4da6ff";
+        if (/special marine|marine/.test(e)) return "#2a9d8f";
+        return sev === "Severe" || sev === "Extreme" ? "#c45c26" : "#6a8aa0";
+      }
+      function draw(map, data) {
+        if (window.__alertsMap && window.__alertsMap.layer) {
+          try { map.removeLayer(window.__alertsMap.layer); } catch (e) {}
+        }
+        var layer = L.geoJSON(data, {
+          style: function (f) {
+            var p = f.properties || {};
+            return { color: colorFor(p.event, p.severity), weight: 2, fillOpacity: 0.28, fillColor: colorFor(p.event, p.severity) };
+          },
+          onEachFeature: function (f, lyr) {
+            var p = f.properties || {};
+            var title = p.event || "Alert";
+            var head = String(p.headline || p.description || "").replace(/\s+/g, " ").slice(0, 180);
+            lyr.bindPopup("<b>" + title + "</b><br>" + head);
+          }
+        }).addTo(map);
+        window.__alertsMap.layer = layer;
+        var count = (data.features || []).length;
+        if (note) note.textContent = count ? (count + " marine alert" + (count === 1 ? "" : "s") + " · " + (typeof homePlace === "function" ? homePlace() : "home")) : "No marine alerts on this pin";
+      }
+      if (window.__alertsMap && window.__alertsMap.map) {
+        window.__alertsMap.map.setView([lat, lon], 8);
+      } else {
+        el.innerHTML = "";
+        var phone = typeof phoneThrottle === "function" && phoneThrottle();
+        var map = L.map(el, { zoomControl: !phone, attributionControl: !phone, scrollWheelZoom: !phone, dragging: !phone }).setView([lat, lon], 8);
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 16, attribution: "Esri Ocean · NWS alerts"
+        }).addTo(map);
+        var marker = L.circleMarker([lat, lon], { radius: 7, color: "#c45c26", fillColor: "#f2b05e", fillOpacity: 1, weight: 2 }).addTo(map);
+        marker.bindTooltip("Home pin", { permanent: false });
+        window.__alertsMap = { map: map, marker: marker, layer: null };
+        [80, 300].forEach(function (ms) { setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, ms); });
+      }
+      var st = typeof homeState === "function" ? homeState() : "FL";
+      var url = "https://api.weather.gov/alerts/active?area=" + encodeURIComponent(st || "FL");
+      fetch(url, { headers: { Accept: "application/geo+json" } })
+        .then(function (r) { return r.ok ? r.json() : { features: [] }; })
+        .then(function (data) {
+          var marine = { type: "FeatureCollection", features: (data.features || []).filter(function (f) {
+            var ev = String((f.properties && f.properties.event) || "").toLowerCase();
+            return /rip|small craft|gale|high surf|coastal|beach|marine|special marine|hazardous seas|rough bar/.test(ev);
+          }) };
+          draw(window.__alertsMap.map, marine);
+        })
+        .catch(function () { if (note) note.textContent = "Alerts unavailable"; });
     }
     function paintRipMap(el, latN, lonN, note) {
       if (!window.L) { var args = arguments; window.__ensureLeaflet().then(function(){ paintRipMap.apply(null, args); }); return; }
