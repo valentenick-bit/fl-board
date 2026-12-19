@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1968;
+    window.BOARD_VER = 1969;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -9188,16 +9188,29 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       var where = ((row.pad && row.pad.name) || "") + " " + (row.pad && row.pad.location ? row.pad.location.name : "");
       var pad = best.pad;
       var lat = pad[1], lon = pad[2], az = pad[3] * Math.PI / 180;
-      var endLat = lat + Math.cos(az) * 6;
-      var endLon = lon + Math.sin(az) * 6 / Math.max(0.3, Math.cos(lat * Math.PI / 180));
+      var endLat = lat + Math.cos(az) * 8;
+      var endLon = lon + Math.sin(az) * 8 / Math.max(0.3, Math.cos(lat * Math.PI / 180));
       if (!window.L) { host.innerHTML = "<p style='color:#efe4c8;padding:16px'>" + row.name + " · " + where + "</p>"; return; }
       if (host._leaflet_id && window.__launchMap) {
         window.__launchMap.remove();
         host._leaflet_id = null;
       }
       host.innerHTML = "";
-      var map = L.map(host, { zoomControl: false, attributionControl: true }).setView([homeLa, homeLo], 7);
+      var map = L.map(host, { zoomControl: false, attributionControl: false }).setView([homeLa, homeLo], 6);
       window.__launchMap = map;
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 12 }).addTo(map);
+
+      // Trajectory line with arrow
+      var traj = L.polyline([[lat, lon], [endLat, endLon]], { color: "#ff4d4d", weight: 3, opacity: 0.9 }).addTo(map);
+      var arrow = L.marker([endLat, endLon], { icon: L.divIcon({ className: "traj-arrow", html: "<div style='color:#ff4d4d;font-size:18px;transform:rotate(" + (az * 180 / Math.PI) + "deg)'>➤</div>", iconSize: [20, 20] }) }).addTo(map);
+      // Visibility rings
+      [50, 100, 150, 200].forEach(function (mi) {
+        L.circle([lat, lon], { radius: mi * 1609, color: "#4da6ff", weight: 1, fill: false, opacity: 0.4 }).addTo(map);
+      });
+      // Home marker
+      L.circleMarker([homeLa, homeLo], { radius: 7, color: "#2a9d8f", fillColor: "#2a9d8f", fillOpacity: 0.9 }).addTo(map).bindTooltip("You");
+      // Pad marker
+      L.circleMarker([lat, lon], { radius: 8, color: "#ff4d4d", fillColor: "#ff4d4d", fillOpacity: 0.9 }).addTo(map).bindTooltip("Launch pad");
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 12, attribution: "© OSM" }).addTo(map);
       var when = row.t0 ? new Date(row.t0).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : (row.date_str || "TBD");
       L.circle([lat, lon], { radius: 150 * 1609, color: "#2a9d8f", weight: 1, fillOpacity: 0.05 }).addTo(map).bindTooltip("Likely visible (~150 mi)");
