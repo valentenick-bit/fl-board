@@ -6505,7 +6505,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1972;
+    window.BOARD_VER = 1973;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -9193,14 +9193,27 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       var lat = pad[1], lon = pad[2];
       var azDeg = pad[3] || 90;
       var az = azDeg * Math.PI / 180;
-      // Trajectory end ~ 200 mi along azimuth
-      var distDeg = 3.2;
-      var endLat = lat + Math.cos(az) * distDeg;
-      var endLon = lon + Math.sin(az) * distDeg / Math.max(0.3, Math.cos(lat * Math.PI / 180));
+
+      // Trajectory points: rocket moves along azimuth; centers of visibility circles follow the rocket
+      // Visibility radius grows with time/altitude (farther/higher = seen from farther away)
+      var steps = [
+        { t: "T+30 secs",  miles: 25,  vis: 40 },
+        { t: "T+90 secs",  miles: 55,  vis: 80 },
+        { t: "T+150 secs", miles: 95,  vis: 130 },
+        { t: "T+210 secs", miles: 140, vis: 190 },
+        { t: "T+270 secs", miles: 190, vis: 250 },
+        { t: "T+330 secs", miles: 250, vis: 320 }
+      ];
+
+      function pointAt(miles) {
+        var deg = miles / 69.0;
+        var dLat = Math.cos(az) * deg;
+        var dLon = Math.sin(az) * deg / Math.max(0.3, Math.cos(lat * Math.PI / 180));
+        return [lat + dLat, lon + dLon];
+      }
 
       var map = L.map(host, { zoomControl: false, attributionControl: false }).setView([lat, lon], 6);
       window.__launchMap = map;
-      // Same tile style as planes map (OSM / Carto)
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 12, attribution: "© OSM" }).addTo(map);
 
       // Header banner
@@ -9212,38 +9225,49 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       };
       banner.addTo(map);
 
-      // Concentric dotted white visibility rings from the pad (like the sample)
-      // Radii roughly match the visual spacing of the sample (growing outward)
-      var rings = [30, 60, 100, 140, 180, 220]; // miles
-      rings.forEach(function (mi) {
-        L.circle([lat, lon], {
-          radius: mi * 1609.34,
-          color: "#ffffff",
-          weight: 1.5,
-          dashArray: "4 6",
-          fill: false,
-          opacity: 0.85
-        }).addTo(map);
-      });
-
-      // Red trajectory line
-      var traj = L.polyline([[lat, lon], [endLat, endLon]], {
+      // Red trajectory line (full path)
+      var endPt = pointAt(280);
+      L.polyline([[lat, lon], endPt], {
         color: "#e74c3c",
         weight: 4,
         opacity: 0.95,
         lineCap: "round"
       }).addTo(map);
 
-      // Rocket icon on the trajectory (about 40% along)
-      var rocketLat = lat + (endLat - lat) * 0.4;
-      var rocketLon = lon + (endLon - lon) * 0.4;
+      // Visibility circles centered on the rocket at each time (radius grows as it climbs)
+      steps.forEach(function (s) {
+        var pt = pointAt(s.miles);
+        L.circle(pt, {
+          radius: s.vis * 1609.34,
+          color: "#ffffff",
+          weight: 1.5,
+          dashArray: "4 6",
+          fill: false,
+          opacity: 0.8
+        }).addTo(map);
+
+        // Black T+ label near the rocket position (offset slightly to the side)
+        var labelIcon = L.divIcon({
+          className: "tplus-label",
+          html: '<div style="background:#111;color:#fff;font:700 12px system-ui;padding:3px 8px;border-radius:13px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.4)">' + s.t + '</div>',
+          iconSize: [95, 22],
+          iconAnchor: [48, 11]
+        });
+        // Offset label perpendicular-ish to the track so it sits beside the line
+        var offLat = pt[0] + 0.25 * Math.sin(az);
+        var offLon = pt[1] + 0.35 * Math.cos(az);
+        L.marker([offLat, offLon], { icon: labelIcon, interactive: false }).addTo(map);
+      });
+
+      // Rocket icon on the trajectory (around T+150–210 area), rotated to face the direction of travel
+      var rocketPt = pointAt(110);
       var rocketIcon = L.divIcon({
         className: "launch-rocket",
-        html: '<div style="font-size:22px;transform:rotate(' + (azDeg - 90) + 'deg);filter:drop-shadow(0 1px 2px #000)">🚀</div>',
+        html: '<div style="font-size:22px;transform:rotate(' + (azDeg - 90) + 'deg);filter:drop-shadow(0 1px 2px #000);line-height:1">🚀</div>',
         iconSize: [28, 28],
         iconAnchor: [14, 14]
       });
-      L.marker([rocketLat, rocketLon], { icon: rocketIcon, interactive: false }).addTo(map);
+      L.marker(rocketPt, { icon: rocketIcon, interactive: false }).addTo(map);
 
       // Red pad marker
       L.circleMarker([lat, lon], {
@@ -9252,31 +9276,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         weight: 2,
         fillColor: "#e74c3c",
         fillOpacity: 1
-      }).addTo(map).bindTooltip("Launch pad", { permanent: false });
-
-      // T+ time labels along the trajectory (sample style: black pills)
-      var times = [
-        { t: "T+30 secs", frac: 0.15 },
-        { t: "T+90 secs", frac: 0.30 },
-        { t: "T+150 secs", frac: 0.45 },
-        { t: "T+210 secs", frac: 0.60 },
-        { t: "T+270 secs", frac: 0.75 },
-        { t: "T+330 secs", frac: 0.90 }
-      ];
-      times.forEach(function (item) {
-        var tLat = lat + (endLat - lat) * item.frac;
-        var tLon = lon + (endLon - lon) * item.frac;
-        // Offset labels slightly to the side of the line
-        var offLat = tLat + 0.15;
-        var offLon = tLon + 0.25;
-        var labelIcon = L.divIcon({
-          className: "tplus-label",
-          html: '<div style="background:#111;color:#fff;font:700 12px system-ui;padding:3px 8px;border-radius:13px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.4)">' + item.t + '</div>',
-          iconSize: [90, 22],
-          iconAnchor: [45, 11]
-        });
-        L.marker([offLat, offLon], { icon: labelIcon, interactive: false }).addTo(map);
-      });
+      }).addTo(map).bindTooltip("Launch pad");
 
       // Home marker
       L.circleMarker([homeLa, homeLo], {
@@ -9287,19 +9287,20 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         fillOpacity: 1
       }).addTo(map).bindTooltip("You");
 
-      // Fit to include pad, home, and trajectory end
+      // Fit to show the full track and largest circle
       try {
+        var last = pointAt(250);
         map.fitBounds([
-          [Math.min(lat, homeLa, endLat), Math.min(lon, homeLo, endLon)],
-          [Math.max(lat, homeLa, endLat), Math.max(lon, homeLo, endLon)]
-        ], { padding: [30, 30] });
+          [Math.min(lat, homeLa, last[0]) - 1.5, Math.min(lon, homeLo, last[1]) - 2],
+          [Math.max(lat, homeLa, last[0]) + 1.5, Math.max(lon, homeLo, last[1]) + 2]
+        ], { padding: [20, 20] });
       } catch (e) {}
 
       setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 80);
 
       var when = row.t0 ? new Date(row.t0).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : (row.date_str || "TBD");
       var veh = (row.vehicle && row.vehicle.name) ? row.vehicle.name + " · " : "";
-      if (note) note.textContent = when + " · " + veh + row.name + " · White rings = visibility from pad. Red line = ascent track.";
+      if (note) note.textContent = when + " · " + veh + row.name + " · Circles follow the rocket (larger as it climbs). Red line = ascent track.";
     }
     window.paintLaunchTrack = paintLaunchTrack;
     function pubFetch(url) {
