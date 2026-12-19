@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1983;
+    window.BOARD_VER = 1984;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -8433,7 +8433,9 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
           pointToLayer: function (f, ll) {
             var p = f.properties || {};
             var c = colorFor(p.event, p.severity);
-            return L.circleMarker(ll, { radius: 14, color: c, fillColor: c, fillOpacity: 0.7, weight: 3 });
+            var m = L.circleMarker(ll, { radius: 22, color: "#fff", fillColor: c, fillOpacity: 0.85, weight: 3 });
+            m.bindTooltip(p.event || "Alert", { permanent: true, direction: "top", className: "alert-tip" });
+            return m;
           },
           onEachFeature: function (f, lyr) {
             var p = f.properties || {};
@@ -8444,6 +8446,9 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         }).addTo(map);
         window.__alertsMap.layer = layer;
         var count = (data.features || []).length;
+        if (count && window.__alertsMap.marker) {
+          try { window.__alertsMap.marker.setStyle({ radius: 10, color: "#fff", fillColor: "#e07a5f", fillOpacity: 1 }); } catch (e) {}
+        }
         if (note) note.textContent = count ? (count + " marine alert" + (count === 1 ? "" : "s") + " · " + (typeof homePlace === "function" ? homePlace() : "home")) : "No marine alerts on this pin";
       }
       if (window.__alertsMap && window.__alertsMap.map) {
