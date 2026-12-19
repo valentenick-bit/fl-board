@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1986;
+    window.BOARD_VER = 1987;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -8424,39 +8424,49 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         if (window.__alertsMap && window.__alertsMap.layer) {
           try { map.removeLayer(window.__alertsMap.layer); } catch (e) {}
         }
-        var layer = L.geoJSON(data, {
-          style: function (f) {
-            var p = f.properties || {};
-            var c = colorFor(p.event, p.severity);
-            return { color: c, weight: 2, fillOpacity: 0.28, fillColor: c };
-          },
-          pointToLayer: function (f, ll) {
-            var p = f.properties || {};
-            var c = colorFor(p.event, p.severity);
-            var m = L.circleMarker(ll, { radius: 22, color: "#fff", fillColor: c, fillOpacity: 0.85, weight: 3 });
-            m.bindTooltip(p.event || "Alert", { permanent: true, direction: "top", className: "alert-tip" });
-            return m;
-          },
-          onEachFeature: function (f, lyr) {
-            var p = f.properties || {};
-            var title = p.event || "Alert";
-            var head = String(p.headline || p.description || "").replace(/\s+/g, " ").slice(0, 180);
-            lyr.bindPopup("<b>" + title + "</b><br>" + head);
-          }
-        }).addTo(map);
-        window.__alertsMap.layer = layer;
-        var count = (data.features || []).length;
-        // Force a large visible circle at the home pin for every marine alert
-        if (count && map) {
-          try {
-            if (window.__alertsMap.alertDot) map.removeLayer(window.__alertsMap.alertDot);
-            window.__alertsMap.alertDot = L.circleMarker([lat, lon], {
-              radius: 30, color: "#fff", fillColor: "#e07a5f", fillOpacity: 0.85, weight: 5
-            }).addTo(map);
-            window.__alertsMap.alertDot.bindPopup("<b>" + ((data.features[0].properties && data.features[0].properties.event) || "Marine alert") + "</b>");
-            window.__alertsMap.alertDot.openPopup();
-          } catch (e) {}
+        if (window.__alertsMap && window.__alertsMap.alertDot) {
+          try { map.removeLayer(window.__alertsMap.alertDot); } catch (e) {}
+          window.__alertsMap.alertDot = null;
         }
+        var layer = L.layerGroup().addTo(map);
+        var count = (data.features || []).length;
+        var zones = [];
+        (data.features || []).forEach(function (f) {
+          var p = f.properties || {};
+          var ev = String(p.event || "").toLowerCase();
+          var c = colorFor(p.event, p.severity);
+          var isRip = /rip/.test(ev);
+          var isCraft = /small craft|gale|hazardous seas|rough bar/.test(ev);
+          var zlist = p.affectedZones || [];
+          zlist.forEach(function (zu) { zones.push({ url: zu, color: c, isRip: isRip, isCraft: isCraft, title: p.event || "Alert", head: String(p.headline || "").slice(0, 160) }); });
+        });
+        function addZone(z) {
+          fetch(z.url, { headers: { Accept: "application/geo+json" } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (feat) {
+              if (!feat || !feat.geometry) return;
+              var geoms = feat.geometry.type === "GeometryCollection" ? feat.geometry.geometries : [feat.geometry];
+              geoms.forEach(function (g) {
+                var polys = g.type === "MultiPolygon" ? g.coordinates : (g.type === "Polygon" ? [g.coordinates] : []);
+                polys.forEach(function (poly) {
+                  var ring = poly[0] || [];
+                  if (!ring.length) return;
+                  var latlngs = ring.map(function (c) { return [c[1], c[0]]; });
+                  if (z.isRip) {
+                    // Shore line: thick polyline along the zone edge
+                    var line = L.polyline(latlngs, { color: z.color, weight: 6, opacity: 0.9 }).addTo(layer);
+                    line.bindPopup("<b>" + z.title + "</b><br>" + z.head);
+                  } else {
+                    // Filled zone block for small craft and other marine
+                    var poly = L.polygon(latlngs, { color: z.color, weight: 2, fillColor: z.color, fillOpacity: 0.35 }).addTo(layer);
+                    poly.bindPopup("<b>" + z.title + "</b><br>" + z.head);
+                  }
+                });
+              });
+            }).catch(function () {});
+        }
+        zones.forEach(addZone);
+        window.__alertsMap.layer = layer;
         if (note) note.textContent = count ? (count + " marine alert" + (count === 1 ? "" : "s") + " · " + (typeof homePlace === "function" ? homePlace() : "home")) : "No marine alerts on this pin";
         setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 100);
       }
@@ -8472,8 +8482,6 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         var marker = L.circleMarker([lat, lon], { radius: 7, color: "#c45c26", fillColor: "#f2b05e", fillOpacity: 1, weight: 2 }).addTo(map);
         marker.bindTooltip("Home pin", { permanent: false });
         window.__alertsMap = { map: map, marker: marker, layer: null };
-        // Always show a large alert circle at the pin so the map is never blank
-        L.circleMarker([lat, lon], { radius: 28, color: "#fff", fillColor: "#e07a5f", fillOpacity: 0.6, weight: 4 }).addTo(map).bindTooltip("Checking alerts…", { permanent: true, direction: "top" });
         [80, 300].forEach(function (ms) { setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, ms); });
       }
       if (note) note.textContent = "Loading marine alerts…";
