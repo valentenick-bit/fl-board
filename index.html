@@ -4222,7 +4222,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   <div class="frame">
     <header>
       <span class="hdr-citystate" id="hdr-citystate"></span>
-      <span class="hdr-ver" id="hdr-ver">v1989</span>
+      <span class="hdr-ver" id="hdr-ver">v1615</span>
       <div class="sky-fade" id="sky-fade" aria-hidden="true"></div>
       <div class="sky-scene" aria-hidden="true">
         <svg class="hdr-cloud-svg c1" viewBox="0 0 160 70" aria-hidden="true"><ellipse cx="48" cy="42" rx="30" ry="18"/><ellipse cx="78" cy="34" rx="28" ry="20"/><ellipse cx="108" cy="42" rx="26" ry="16"/><ellipse cx="70" cy="48" rx="36" ry="14"/><ellipse cx="92" cy="28" rx="16" ry="12"/></svg>
@@ -5046,10 +5046,9 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         <h2 id="comm-title">HOA</h2>
         <p class="pill-key" id="comm-note">Official notices from the association to residents.</p>
         <div id="comm-hours-banner" style="background:#1b2a4a;color:#f7f1e6;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.45;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center">
-          <span id="ht-hours"><b>High Tide Bar & Grill</b> · Poolside · Wed–Sun from 11am · typically 8–9pm</span>
-          <span id="cafe-hours"><b>Capri Club Cafe</b> · Coffee & light bites · typically 8am–2pm</span>
-          <span id="wl-hours" style="opacity:.85"><b>Waterline</b> · check notices for status</span>
-          <span style="opacity:.75;font-size:12px">Updated from TownSq / Beach Talk · holiday hours apply Dec 24–Jan 1</span>
+          <span><b>High Tide Bar & Grill</b> · Poolside · typically 11am–8/9pm</span>
+          <span><b>Capri Club Cafe</b> · Coffee & light bites · typically 8am–2pm</span>
+          <span style="opacity:.75;font-size:12px">Hours from Beach Talk & resident notes · check High Tide for specials</span>
         </div>
         <p class="comm-off" id="comm-off" hidden>Set Account community to BeachWalk by Manasota Key to see HOA mail from TownSq.</p>
         <div class="comm-board" id="comm-board">
@@ -6511,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1989;
+    window.BOARD_VER = 1995;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -7935,22 +7934,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       html += 'fetch("https://commons.valente-nick.workers.dev/quake").then(function(r){return r.json()}).then(function(data){';
       html += '(data.features||[]).forEach(function(f){var c=f.geometry&&f.geometry.coordinates;if(!c)return;var p=f.properties||{};var mag=p.mag||0;var color=mag>=5?"#e74c3c":mag>=4?"#f39c12":"#3498db";';
       html += 'L.circleMarker([c[1],c[0]],{radius:Math.max(4,mag*2),color:color,fillColor:color,fillOpacity:0.7}).addTo(map).bindPopup("M"+mag.toFixed(1)+" "+(p.place||""));});});';
-      html += '<\/script>
-<script>
-(function(){
-  fetch("hours.json?cb=" + Date.now()).then(r => r.ok ? r.json() : null).then(h => {
-    if (!h || !h.venues) return;
-    var ht = document.getElementById("ht-hours");
-    var cafe = document.getElementById("cafe-hours");
-    var wl = document.getElementById("wl-hours");
-    if (ht && h.venues.highTide) ht.innerHTML = "<b>" + h.venues.highTide.name + "</b> · " + (h.venues.highTide.location || "") + " · " + (h.venues.highTide.regular || "");
-    if (cafe && h.venues.capriCafe) cafe.innerHTML = "<b>" + h.venues.capriCafe.name + "</b> · " + (h.venues.capriCafe.location || "") + " · " + (h.venues.capriCafe.regular || "");
-    if (wl && h.venues.waterline) wl.innerHTML = "<b>" + h.venues.waterline.name + "</b> · " + (h.venues.waterline.regular || "");
-  }).catch(() => {});
-})();
-</script>
-
-</body></html>';
+      html += '<\/script></body></html>';
       el.srcdoc = html;
     }
     function showLandMap(id) {
@@ -8587,11 +8571,39 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
     }
 
     function paintNavChart(el, latN, lonN, note) {
-      mountTileGrid(el, latN, lonN, 11, [
-        function (z, x, y) { return "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png"; },
-        function (z, x, y) { return "https://tiles.openseamap.org/seamark/" + z + "/" + x + "/" + y + ".png"; }
-      ]);
-      if (note) note.textContent = "Chart pinned on " + ((typeof homePlace === "function" && homePlace()) || "home");
+      if (!window.L) { var args = arguments; window.__ensureLeaflet().then(function(){ paintNavChart.apply(null, args); }); return; }
+      if (!el || typeof L === "undefined") return;
+      var lat = Number(latN), lon = Number(lonN);
+      if (!isFinite(lat) || !isFinite(lon)) return;
+      if (window.__navChart && window.__navChart.map) {
+        try { window.__navChart.map.remove(); } catch (e) {}
+        window.__navChart = null;
+        el.innerHTML = "";
+      }
+      el.innerHTML = "";
+      var phone = typeof phoneThrottle === "function" && phoneThrottle();
+      var map = L.map(el, { zoomControl: !phone, attributionControl: !phone, scrollWheelZoom: !phone, dragging: !phone }).setView([lat, lon], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18, attribution: "© OSM"
+      }).addTo(map);
+      L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", {
+        maxZoom: 18, attribution: "OpenSeaMap"
+      }).addTo(map);
+      // NOAA chart as an image overlay for the local area (depths in feet)
+      var span = 0.3;
+      var bounds = [[lat - span, lon - span], [lat + span, lon + span]];
+      var noaa = "https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/export?bbox=" +
+        (lon - span) + "," + (lat - span) + "," + (lon + span) + "," + (lat + span) +
+        "&bboxSR=4326&imageSR=4326&size=900,700&format=png&transparent=true&f=image&t=" + Date.now();
+      var overlay = L.imageOverlay(noaa, bounds, { opacity: 0.95 });
+      overlay.on("load", function () { if (note) note.textContent = "NOAA chart loaded · depths in feet near " + ((typeof homePlace === "function" && homePlace()) || "home"); });
+      overlay.on("error", function () { if (note) note.textContent = "NOAA chart failed to load"; });
+      overlay.addTo(map);
+      var marker = L.circleMarker([lat, lon], { radius: 7, color: "#c45c26", fillColor: "#f2b05e", fillOpacity: 1, weight: 2 }).addTo(map);
+      marker.bindTooltip("Home pin", { permanent: false });
+      window.__navChart = { map: map, marker: marker };
+      [80, 300].forEach(function (ms) { setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, ms); });
+      if (note) note.textContent = "NOAA chart · depths in feet near " + ((typeof homePlace === "function" && homePlace()) || "home");
     }
     function skyTileDoc(latN, lonN, z, theme, planes) {
       var n = Math.pow(2, z);
@@ -23246,10 +23258,10 @@ function paintTakeoutDeals() {
             if (!s) return null;
             if (s.length === 8) {
               var day = s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8);
-              return new Date(day + (endDay ? "T00:00:00-04:00" : "T12:00:00-04:00"));
+              return new Date(day + (endDay ? "T00:00:00-05:00" : "T12:00:00-05:00"));
             }
             if (s.indexOf("Z") >= 0) return new Date(s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8)+"T"+s.slice(9,11)+":"+s.slice(11,13)+":"+s.slice(13,15)+"Z");
-            return new Date(s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8)+"T"+s.slice(9,11)+":"+s.slice(11,13)+":00-04:00");
+            return new Date(s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6,8)+"T"+s.slice(9,11)+":"+s.slice(11,13)+":00-05:00");
           }
           var allDay = ds.length === 8;
           var when = icsDate(ds, false);
@@ -23257,7 +23269,7 @@ function paintTakeoutDeals() {
           var end = icsDate(de, allDay);
           if (allDay) {
             if (end && de.length === 8) end = new Date(end.getTime() - 1000);
-            else end = new Date(ds.slice(0,4)+"-"+ds.slice(4,6)+"-"+ds.slice(6,8)+"T23:59:59-04:00");
+            else end = new Date(ds.slice(0,4)+"-"+ds.slice(4,6)+"-"+ds.slice(6,8)+"T23:59:59-05:00");
           } else if (!end) end = new Date(when.getTime() + 2 * 3600 * 1000);
           var rrule = (b.match(/RRULE:[^\n]+/) || [])[1] || "";var seed = { when: when, end: end, allDay: allDay, sum: sum, loc: loc, desc: desc };
           function keep(ev) {
@@ -24502,7 +24514,7 @@ function paint() {
         var pills = '<span class="kind-tag eat-' + kindCls(r.kind) + '">' + (r.kind || "Restaurant") + "</span>";
         pills += (typeof locPillHtml === "function" ? locPillHtml(r) : (dist ? '<span class="dist-tag loc-pill">' + dist + "</span>" : ""));
         var bucks = typeof estimateEatPrice === "function" ? estimateEatPrice(r) : (typeof priceMarks === "function" ? priceMarks(r.priceLevel != null ? r.priceLevel : r.price_level) : "");
-        var stars = r.rating != null && r.rating !== "" ? Number(r.rating).toFixed(1) : "—";
+        var stars = (r.rating != null && r.rating !== "" && Number(r.rating) > 0) ? Number(r.rating).toFixed(1) : "—";
         var delta = "";
         if (r.prevRating != null && r.rating != null && Number(r.prevRating) !== Number(r.rating)) {
           delta = Number(r.rating) > Number(r.prevRating) ? ' <span class="rate-up">↑</span>' : ' <span class="rate-down">↓</span>';
@@ -24817,6 +24829,7 @@ function paint() {
             r.rating = cached.rating;
             r.reviews = cached.reviews || r.reviews;
             r.gRated = true;
+            if (cached.priceLevel != null) r.priceLevel = cached.priceLevel;
             if (cached.addr) r.addr = cached.addr;
             if (cached.placeId) r.placeId = cached.placeId;
             setTimeout(next, 20);
@@ -24827,11 +24840,11 @@ function paint() {
               r.rating = g.rating;
               r.gRated = true;
               r.reviews = g.reviews || r.reviews;
-              r.gRated = true;
+              if (g.priceLevel != null) r.priceLevel = g.priceLevel;
               if (g.addr) r.addr = g.addr;
               if (g.placeId) r.placeId = g.placeId;
               if (g.lat) { r.lat = g.lat; r.lon = g.lon; }
-              gCacheSet("place", r.name || "", { rating: r.rating, reviews: r.reviews, addr: r.addr, placeId: r.placeId, lat: r.lat, lon: r.lon });
+              gCacheSet("place", r.name || "", { rating: r.rating, reviews: r.reviews, priceLevel: r.priceLevel, addr: r.addr, placeId: r.placeId, lat: r.lat, lon: r.lon });
             }
             setTimeout(next, 180);
           });
@@ -24870,27 +24883,26 @@ function paint() {
       function googlePlaceRateNew(r, cb) {
         var key = typeof gmapsKey === "function" ? gmapsKey() : "";
         if (!key || (typeof mapsPaidOn === "function" && !mapsPaidOn())) { cb(null); return; }
-        fetch(location.origin + "/places?mode=text&key=" + encodeURIComponent(key) + "&lat=" + (r.lat || homeLat()) + "&lon=" + (r.lon || homeLon()), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            textQuery: String(r.name) + " " + String(r.addr || "Englewood FL"),
-            pageSize: 1,
-            radius: 12000
-          })
-        }).then(function (res) { return res.json(); }).then(function (j) {
-          var pl = j && j.places && j.places[0];
-          if (!pl) { cb(null); return; }
-          cb({
-            rating: pl.rating,
-            reviews: pl.userRatingCount || 0,
-              priceLevel: pl.priceLevel,
-            addr: pl.formattedAddress || "",
-            placeId: pl.id,
-            lat: pl.location && pl.location.latitude,
-            lon: pl.location && pl.location.longitude
-          });
-        }).catch(function () { cb(null); });
+        var want = String(r.name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        fetch(location.origin + "/places?key=" + encodeURIComponent(key) + "&lat=" + (r.lat || homeLat()) + "&lon=" + (r.lon || homeLon()) + "&miles=15")
+          .then(function (res) { return res.json(); })
+          .then(function (j) {
+            var places = (j && j.places) || [];
+            var hit = places.filter(function (p) {
+              var n = String((p.displayName && p.displayName.text) || p.name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+              return n === want || n.indexOf(want) >= 0 || want.indexOf(n) >= 0;
+            })[0] || places[0];
+            if (!hit || hit.rating == null) { cb(null); return; }
+            cb({
+              rating: hit.rating,
+              reviews: hit.userRatingCount || 0,
+              priceLevel: hit.priceLevel,
+              addr: hit.formattedAddress || hit.shortFormattedAddress || "",
+              placeId: hit.id,
+              lat: hit.location && hit.location.latitude,
+              lon: hit.location && hit.location.longitude
+            });
+          }).catch(function () { cb(null); });
       }
       function enrichEatLive(list) {
         if (window.__eatDriveBusy) return;
@@ -32976,7 +32988,7 @@ function wxSvg(kind, box) {
       if (!d || isNaN(d.getTime())) return { dow: "—", num: "—" };
       var dow = d.toLocaleDateString("en-US", { weekday: "short", timeZone: "America/New_York" }) || "—";
       dow = String(dow).replace(".", "").slice(0, 3).toUpperCase();
-      var num = String(d.getDate());
+      var num = d.toLocaleDateString("en-US", { day: "numeric", timeZone: "America/New_York" });
       return { dow: dow, num: num };
     }
     function isBeachWalkEvent(e) {
