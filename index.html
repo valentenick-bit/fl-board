@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1994;
+    window.BOARD_VER = 1995;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -24883,27 +24883,26 @@ function paint() {
       function googlePlaceRateNew(r, cb) {
         var key = typeof gmapsKey === "function" ? gmapsKey() : "";
         if (!key || (typeof mapsPaidOn === "function" && !mapsPaidOn())) { cb(null); return; }
-        fetch(location.origin + "/places?mode=text&key=" + encodeURIComponent(key) + "&lat=" + (r.lat || homeLat()) + "&lon=" + (r.lon || homeLon()), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            textQuery: String(r.name) + " " + String(r.addr || "Englewood FL"),
-            pageSize: 1,
-            radius: 12000
-          })
-        }).then(function (res) { return res.json(); }).then(function (j) {
-          var pl = j && j.places && j.places[0];
-          if (!pl) { cb(null); return; }
-          cb({
-            rating: pl.rating,
-            reviews: pl.userRatingCount || 0,
-              priceLevel: pl.priceLevel,
-            addr: pl.formattedAddress || "",
-            placeId: pl.id,
-            lat: pl.location && pl.location.latitude,
-            lon: pl.location && pl.location.longitude
-          });
-        }).catch(function () { cb(null); });
+        var want = String(r.name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        fetch(location.origin + "/places?key=" + encodeURIComponent(key) + "&lat=" + (r.lat || homeLat()) + "&lon=" + (r.lon || homeLon()) + "&miles=15")
+          .then(function (res) { return res.json(); })
+          .then(function (j) {
+            var places = (j && j.places) || [];
+            var hit = places.filter(function (p) {
+              var n = String((p.displayName && p.displayName.text) || p.name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+              return n === want || n.indexOf(want) >= 0 || want.indexOf(n) >= 0;
+            })[0] || places[0];
+            if (!hit || hit.rating == null) { cb(null); return; }
+            cb({
+              rating: hit.rating,
+              reviews: hit.userRatingCount || 0,
+              priceLevel: hit.priceLevel,
+              addr: hit.formattedAddress || hit.shortFormattedAddress || "",
+              placeId: hit.id,
+              lat: hit.location && hit.location.latitude,
+              lon: hit.location && hit.location.longitude
+            });
+          }).catch(function () { cb(null); });
       }
       function enrichEatLive(list) {
         if (window.__eatDriveBusy) return;
