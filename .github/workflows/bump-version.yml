@@ -1,0 +1,29 @@
+name: Bump board version
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set consistent version v1989
+        run: |
+          # Update BOARD_VER assignment
+          sed -i 's/window\.BOARD_VER = [0-9]\+;/window.BOARD_VER = 1989;/g' index.html
+          # Update hardcoded header span
+          sed -i 's/<span class="hdr-ver" id="hdr-ver">v[0-9]\+<\/span>/<span class="hdr-ver" id="hdr-ver">v1989<\/span>/g' index.html
+          # Fallback: any remaining v1615 or v1988 in the header area
+          sed -i 's/v1615/v1989/g; s/v1988/v1989/g' index.html
+          echo "Version bumped to 1989"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --stat
+          git commit -m "Bump board version to v1989 (consistent BOARD_VER + header stamp)" || echo "No changes"
+          git push
