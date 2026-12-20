@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1992;
+    window.BOARD_VER = 1993;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -8583,19 +8583,22 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       el.innerHTML = "";
       var phone = typeof phoneThrottle === "function" && phoneThrottle();
       var map = L.map(el, { zoomControl: !phone, attributionControl: !phone, scrollWheelZoom: !phone, dragging: !phone }).setView([lat, lon], 12);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 16, attribution: "Esri Ocean"
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18, attribution: "© OSM"
       }).addTo(map);
       L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", {
         maxZoom: 18, attribution: "OpenSeaMap"
       }).addTo(map);
       // NOAA chart as an image overlay for the local area (depths in feet)
-      var span = 0.25;
+      var span = 0.3;
       var bounds = [[lat - span, lon - span], [lat + span, lon + span]];
       var noaa = "https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/export?bbox=" +
         (lon - span) + "," + (lat - span) + "," + (lon + span) + "," + (lat + span) +
         "&bboxSR=4326&imageSR=4326&size=900,700&format=png&transparent=true&f=image&t=" + Date.now();
-      L.imageOverlay(noaa, bounds, { opacity: 0.95 }).addTo(map);
+      var overlay = L.imageOverlay(noaa, bounds, { opacity: 0.95 });
+      overlay.on("load", function () { if (note) note.textContent = "NOAA chart loaded · depths in feet near " + ((typeof homePlace === "function" && homePlace()) || "home"); });
+      overlay.on("error", function () { if (note) note.textContent = "NOAA chart failed to load"; });
+      overlay.addTo(map);
       var marker = L.circleMarker([lat, lon], { radius: 7, color: "#c45c26", fillColor: "#f2b05e", fillOpacity: 1, weight: 2 }).addTo(map);
       marker.bindTooltip("Home pin", { permanent: false });
       window.__navChart = { map: map, marker: marker };
