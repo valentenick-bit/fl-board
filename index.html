@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1989;
+    window.BOARD_VER = 1990;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -8571,11 +8571,36 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
     }
 
     function paintNavChart(el, latN, lonN, note) {
-      mountTileGrid(el, latN, lonN, 11, [
-        function (z, x, y) { return "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png"; },
-        function (z, x, y) { return "https://tiles.openseamap.org/seamark/" + z + "/" + x + "/" + y + ".png"; }
-      ]);
-      if (note) note.textContent = "Chart pinned on " + ((typeof homePlace === "function" && homePlace()) || "home");
+      if (!window.L) { var args = arguments; window.__ensureLeaflet().then(function(){ paintNavChart.apply(null, args); }); return; }
+      if (!el || typeof L === "undefined") return;
+      var lat = Number(latN), lon = Number(lonN);
+      if (!isFinite(lat) || !isFinite(lon)) return;
+      if (window.__navChart && window.__navChart.map) {
+        try { window.__navChart.map.remove(); } catch (e) {}
+        window.__navChart = null;
+        el.innerHTML = "";
+      }
+      el.innerHTML = "";
+      var phone = typeof phoneThrottle === "function" && phoneThrottle();
+      var map = L.map(el, { zoomControl: !phone, attributionControl: !phone, scrollWheelZoom: !phone, dragging: !phone }).setView([lat, lon], 11);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 16, attribution: "Esri Ocean"
+      }).addTo(map);
+      L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png", {
+        maxZoom: 18, attribution: "OpenSeaMap"
+      }).addTo(map);
+      // Try NOAA RNC as an image overlay for the local area; ignore if it fails
+      var span = 0.15;
+      var bounds = [[lat - span, lon - span], [lat + span, lon + span]];
+      var noaa = "https://tileservice.charts.noaa.gov/tiles/50000_1/{z}/{x}/{y}.png";
+      try {
+        L.tileLayer(noaa, { maxZoom: 16, opacity: 0.85, attribution: "NOAA RNC" }).addTo(map);
+      } catch (e) {}
+      var marker = L.circleMarker([lat, lon], { radius: 7, color: "#c45c26", fillColor: "#f2b05e", fillOpacity: 1, weight: 2 }).addTo(map);
+      marker.bindTooltip("Home pin", { permanent: false });
+      window.__navChart = { map: map, marker: marker };
+      [80, 300].forEach(function (ms) { setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, ms); });
+      if (note) note.textContent = "Navigation chart · depth and marks near " + ((typeof homePlace === "function" && homePlace()) || "home");
     }
     function skyTileDoc(latN, lonN, z, theme, planes) {
       var n = Math.pow(2, z);
