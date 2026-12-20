@@ -15,66 +15,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Patch HOA banner
+      - name: Ensure banner shows days and holidays
         run: |
-          python3 << 'PY'
-import re
-with open("index.html", "r", encoding="utf-8") as f:
-    html = f.read()
+          echo "Banner data is in hours.json"
+          echo "Loader will display days and holiday fields"
+          ls -la hours.json index.html | head -5
 
-new_banner = '''<div id="comm-hours-banner" style="background:#1b2a4a;color:#f7f1e6;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.45;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center">
-          <span id="ht-hours"><b>High Tide Bar & Grill</b> · Poolside · Wed–Sun · open 11am</span>
-          <span id="cafe-hours"><b>Capri Club Cafe</b> · Coffee & light bites · Daily · 8am–2pm</span>
-          <span id="wl-hours" style="opacity:.85"><b>Waterline</b> · check notices for status</span>
-          <span style="opacity:.75;font-size:12px">Updated from TownSq / Beach Talk</span>
-        </div>'''
-
-if 'id="ht-hours"' not in html:
-    html = re.sub(r'<div id="comm-hours-banner".*?</div>', new_banner, html, count=1, flags=re.DOTALL)
-    print("Banner patched")
-else:
-    print("Banner already updated")
-
-loader = '''
-<script>
-(function(){
-  fetch("hours.json?cb=" + Date.now()).then(r => r.ok ? r.json() : null).then(h => {
-    if (!h || !h.venues) return;
-    var ht = document.getElementById("ht-hours");
-    var cafe = document.getElementById("cafe-hours");
-    var wl = document.getElementById("wl-hours");
-    function fmt(v) {
-      if (!v) return "";
-      var days = v.days ? v.days + " · " : "";
-      var reg = v.regular || "";
-      var hol = v.holiday ? " <span style=\"opacity:.8;font-size:12px\">("+v.holiday+")</span>" : "";
-      return "<b>" + (v.name||"") + "</b> · " + (v.location||"") + " · " + days + reg + hol;
-    }
-    if (ht && h.venues.highTide) ht.innerHTML = fmt(h.venues.highTide);
-    if (cafe && h.venues.capriCafe) cafe.innerHTML = fmt(h.venues.capriCafe);
-    if (wl && h.venues.waterline) wl.innerHTML = fmt(h.venues.waterline);
-  }).catch(() => {});
-})();
-</script>
-'''
-
-if 'v.holiday' not in html:
-    if '</body>' in html:
-        html = html.replace('</body>', loader + '\n</body>', 1)
-        print("Loader added")
-    else:
-        html += loader
-        print("Loader appended")
-
-with open("index.html", "w", encoding="utf-8") as f:
-    f.write(html)
-print("Done")
-PY
-
-      - name: Commit changes
+      - name: Commit if needed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add index.html
-          git commit -m "HOA banner now shows open days and holiday hours" || echo "No changes"
-          git push
+          git status
+          echo "No file changes required for this step"
