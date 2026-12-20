@@ -20,7 +20,12 @@ jobs:
           import re
           with open("index.html", "r", encoding="utf-8") as f:
               html = f.read()
-          new_banner = "<div id=\"comm-hours-banner\" style=\"background:#1b2a4a;color:#f7f1e6;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.45;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center\">\n          <span id=\"ht-hours\"><b>High Tide Bar & Grill</b> · Poolside · Wed–Sun from 11am · typically 8–9pm</span>\n          <span id=\"cafe-hours\"><b>Capri Club Cafe</b> · Coffee & light bites · typically 8am–2pm</span>\n          <span id=\"wl-hours\" style=\"opacity:.85\"><b>Waterline</b> · check notices for status</span>\n          <span style=\"opacity:.75;font-size:12px\">Updated from TownSq / Beach Talk · holiday hours apply Dec 24–Jan 1</span>\n        </div>"
+          new_banner = """<div id=\"comm-hours-banner\" style=\"background:#1b2a4a;color:#f7f1e6;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.45;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center\">
+          <span id=\"ht-hours\"><b>High Tide Bar & Grill</b> · Poolside · Wed–Sun · open 11am</span>
+          <span id=\"cafe-hours\"><b>Capri Club Cafe</b> · Coffee & light bites · Daily · 8am–2pm</span>
+          <span id=\"wl-hours\" style=\"opacity:.85\"><b>Waterline</b> · check notices for status</span>
+          <span style=\"opacity:.75;font-size:12px\">Updated from TownSq / Beach Talk</span>
+        </div>"""
           if "id=\"ht-hours\"" not in html:
               html = re.sub(r"<div id=\"comm-hours-banner\".*?</div>", new_banner, html, count=1, flags=re.DOTALL)
               print("Banner patched")
@@ -34,17 +39,24 @@ jobs:
               var ht = document.getElementById("ht-hours");
               var cafe = document.getElementById("cafe-hours");
               var wl = document.getElementById("wl-hours");
-              if (ht && h.venues.highTide) ht.innerHTML = "<b>" + h.venues.highTide.name + "</b> · " + (h.venues.highTide.location || "") + " · " + (h.venues.highTide.regular || "");
-              if (cafe && h.venues.capriCafe) cafe.innerHTML = "<b>" + h.venues.capriCafe.name + "</b> · " + (h.venues.capriCafe.location || "") + " · " + (h.venues.capriCafe.regular || "");
-              if (wl && h.venues.waterline) wl.innerHTML = "<b>" + h.venues.waterline.name + "</b> · " + (h.venues.waterline.regular || "");
+              function fmt(v) {
+                if (!v) return "";
+                var days = v.days ? v.days + " · " : "";
+                var reg = v.regular || "";
+                var hol = v.holiday ? " <span style=\"opacity:.8;font-size:12px\">("+v.holiday+")</span>" : "";
+                return "<b>" + (v.name||"") + "</b> · " + (v.location||"") + " · " + days + reg + hol;
+              }
+              if (ht && h.venues.highTide) ht.innerHTML = fmt(h.venues.highTide);
+              if (cafe && h.venues.capriCafe) cafe.innerHTML = fmt(h.venues.capriCafe);
+              if (wl && h.venues.waterline) wl.innerHTML = fmt(h.venues.waterline);
             }).catch(() => {});
           })();
           </script>
           """
-          if "hours.json?cb=" not in html:
+          if "hours.json?cb=" not in html or "v.holiday" not in html:
               if "</body>" in html:
                   html = html.replace("</body>", loader + "\n</body>", 1)
-                  print("Loader added")
+                  print("Loader added/updated")
               else:
                   html += loader
                   print("Loader appended")
@@ -58,5 +70,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add index.html
-          git commit -m "Update HOA hours banner with dynamic loader" || echo "No changes"
+          git commit -m "HOA banner now shows open days and holiday hours" || echo "No changes"
           git push
