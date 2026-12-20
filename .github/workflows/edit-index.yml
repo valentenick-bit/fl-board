@@ -1,0 +1,46 @@
+name: Edit index.html
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Bump version and update banner
+        run: |
+          # Bump BOARD_VER from 1995 to 1996
+          sed -i 's/window.BOARD_VER = 1995;/window.BOARD_VER = 1996;/' index.html
+          # Update the static banner to include days and note about holiday hours
+          python3 - << 'PY'
+import re
+with open("index.html", "r", encoding="utf-8") as f:
+    html = f.read()
+
+new_banner = '''<div id="comm-hours-banner" style="background:#1b2a4a;color:#f7f1e6;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.45;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center">
+  <span id="ht-hours"><b>High Tide Bar & Grill</b> · Poolside · Wed–Sun · open 11am (from Dec 16), typically to 8–9pm</span>
+  <span id="cafe-hours"><b>Capri Club Cafe</b> · Coffee & light bites · Daily · 8am–2pm</span>
+  <span style="opacity:.75;font-size:12px">Holiday: Dec 24 limited · Dec 25 Closed · Dec 31 special · Jan 1 Closed · from TownSq</span>
+</div>'''
+
+html = re.sub(r'<div id="comm-hours-banner".*?</div>', new_banner, html, count=1, flags=re.DOTALL)
+
+# Also update header stamp if present
+html = re.sub(r'(<span[^>]*id="hdr-ver"[^>]*>)v?\d+(</span>)', r'\1v1996\2', html, count=1)
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html)
+print("Edited")
+PY
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "v1996: Update HOA hours banner with open days and holiday notes"
+          git push
