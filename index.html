@@ -7934,7 +7934,29 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
       html += 'fetch("https://commons.valente-nick.workers.dev/quake").then(function(r){return r.json()}).then(function(data){';
       html += '(data.features||[]).forEach(function(f){var c=f.geometry&&f.geometry.coordinates;if(!c)return;var p=f.properties||{};var mag=p.mag||0;var color=mag>=5?"#e74c3c":mag>=4?"#f39c12":"#3498db";';
       html += 'L.circleMarker([c[1],c[0]],{radius:Math.max(4,mag*2),color:color,fillColor:color,fillOpacity:0.7}).addTo(map).bindPopup("M"+mag.toFixed(1)+" "+(p.place||""));});});';
-      html += '<\/script></body></html>';
+      html += '<\/script>
+<script>
+(function(){
+  fetch("hours.json?cb=" + Date.now()).then(function(r){ return r.ok ? r.json() : null; }).then(function(h){
+    if (!h || !h.venues) return;
+    function fmt(v){
+      if (!v) return "";
+      var days = v.days ? v.days + " · " : "";
+      var reg = v.regular || "";
+      var hol = v.holiday ? " <span style="opacity:.8;font-size:12px">(" + v.holiday + ")</span>" : "";
+      return "<b>" + (v.name || "") + "</b> · " + (v.location || "") + " · " + days + reg + hol;
+    }
+    var ht = document.getElementById("ht-hours");
+    var cafe = document.getElementById("cafe-hours");
+    var wl = document.getElementById("wl-hours");
+    if (ht && h.venues.highTide) ht.innerHTML = fmt(h.venues.highTide);
+    if (cafe && h.venues.capriCafe) cafe.innerHTML = fmt(h.venues.capriCafe);
+    if (wl && h.venues.waterline) wl.innerHTML = fmt(h.venues.waterline);
+  }).catch(function(){});
+})();
+</script>
+
+</body></html>';
       el.srcdoc = html;
     }
     function showLandMap(id) {
