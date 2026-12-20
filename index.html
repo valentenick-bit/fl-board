@@ -6510,7 +6510,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1993;
+    window.BOARD_VER = 1994;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
@@ -24514,7 +24514,7 @@ function paint() {
         var pills = '<span class="kind-tag eat-' + kindCls(r.kind) + '">' + (r.kind || "Restaurant") + "</span>";
         pills += (typeof locPillHtml === "function" ? locPillHtml(r) : (dist ? '<span class="dist-tag loc-pill">' + dist + "</span>" : ""));
         var bucks = typeof estimateEatPrice === "function" ? estimateEatPrice(r) : (typeof priceMarks === "function" ? priceMarks(r.priceLevel != null ? r.priceLevel : r.price_level) : "");
-        var stars = r.rating != null && r.rating !== "" ? Number(r.rating).toFixed(1) : "—";
+        var stars = (r.rating != null && r.rating !== "" && Number(r.rating) > 0) ? Number(r.rating).toFixed(1) : "—";
         var delta = "";
         if (r.prevRating != null && r.rating != null && Number(r.prevRating) !== Number(r.rating)) {
           delta = Number(r.rating) > Number(r.prevRating) ? ' <span class="rate-up">↑</span>' : ' <span class="rate-down">↓</span>';
@@ -24829,6 +24829,7 @@ function paint() {
             r.rating = cached.rating;
             r.reviews = cached.reviews || r.reviews;
             r.gRated = true;
+            if (cached.priceLevel != null) r.priceLevel = cached.priceLevel;
             if (cached.addr) r.addr = cached.addr;
             if (cached.placeId) r.placeId = cached.placeId;
             setTimeout(next, 20);
@@ -24839,11 +24840,11 @@ function paint() {
               r.rating = g.rating;
               r.gRated = true;
               r.reviews = g.reviews || r.reviews;
-              r.gRated = true;
+              if (g.priceLevel != null) r.priceLevel = g.priceLevel;
               if (g.addr) r.addr = g.addr;
               if (g.placeId) r.placeId = g.placeId;
               if (g.lat) { r.lat = g.lat; r.lon = g.lon; }
-              gCacheSet("place", r.name || "", { rating: r.rating, reviews: r.reviews, addr: r.addr, placeId: r.placeId, lat: r.lat, lon: r.lon });
+              gCacheSet("place", r.name || "", { rating: r.rating, reviews: r.reviews, priceLevel: r.priceLevel, addr: r.addr, placeId: r.placeId, lat: r.lat, lon: r.lon });
             }
             setTimeout(next, 180);
           });
