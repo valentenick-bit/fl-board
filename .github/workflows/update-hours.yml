@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Patch banner with days and holiday hours
+      - name: Patch banner and bump version
         run: python3 patch-hours-banner.py
 
       - name: Commit and push
@@ -23,5 +23,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add index.html
-          git commit -m "HOA banner loader now shows open days and holiday hours" || echo "No changes"
+          # Extract new version for commit message
+          VER=$(grep -oP 'window\.BOARD_VER\s*=\s*\K\d+' index.html | head -1 || echo "unknown")
+          git commit -m "v$VER: HOA banner with open days and holiday hours" || echo "No changes"
           git push
