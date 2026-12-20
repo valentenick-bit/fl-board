@@ -3,7 +3,8 @@ name: Update HOA hours banner
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -16,54 +17,59 @@ jobs:
 
       - name: Patch HOA banner
         run: |
-          python3 -c '
-          import re
-          with open("index.html", "r", encoding="utf-8") as f:
-              html = f.read()
-          new_banner = """<div id=\"comm-hours-banner\" style=\"background:#1b2a4a;color:#f7f1e6;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.45;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center\">
-          <span id=\"ht-hours\"><b>High Tide Bar & Grill</b> · Poolside · Wed–Sun · open 11am</span>
-          <span id=\"cafe-hours\"><b>Capri Club Cafe</b> · Coffee & light bites · Daily · 8am–2pm</span>
-          <span id=\"wl-hours\" style=\"opacity:.85\"><b>Waterline</b> · check notices for status</span>
-          <span style=\"opacity:.75;font-size:12px\">Updated from TownSq / Beach Talk</span>
-        </div>"""
-          if "id=\"ht-hours\"" not in html:
-              html = re.sub(r"<div id=\"comm-hours-banner\".*?</div>", new_banner, html, count=1, flags=re.DOTALL)
-              print("Banner patched")
-          else:
-              print("Banner already updated")
-          loader = """
-          <script>
-          (function(){
-            fetch("hours.json?cb=" + Date.now()).then(r => r.ok ? r.json() : null).then(h => {
-              if (!h || !h.venues) return;
-              var ht = document.getElementById("ht-hours");
-              var cafe = document.getElementById("cafe-hours");
-              var wl = document.getElementById("wl-hours");
-              function fmt(v) {
-                if (!v) return "";
-                var days = v.days ? v.days + " · " : "";
-                var reg = v.regular || "";
-                var hol = v.holiday ? " <span style=\"opacity:.8;font-size:12px\">("+v.holiday+")</span>" : "";
-                return "<b>" + (v.name||"") + "</b> · " + (v.location||"") + " · " + days + reg + hol;
-              }
-              if (ht && h.venues.highTide) ht.innerHTML = fmt(h.venues.highTide);
-              if (cafe && h.venues.capriCafe) cafe.innerHTML = fmt(h.venues.capriCafe);
-              if (wl && h.venues.waterline) wl.innerHTML = fmt(h.venues.waterline);
-            }).catch(() => {});
-          })();
-          </script>
-          """
-          if "hours.json?cb=" not in html or "v.holiday" not in html:
-              if "</body>" in html:
-                  html = html.replace("</body>", loader + "\n</body>", 1)
-                  print("Loader added/updated")
-              else:
-                  html += loader
-                  print("Loader appended")
-          with open("index.html", "w", encoding="utf-8") as f:
-              f.write(html)
-          print("Done")
-          '
+          python3 << 'PY'
+import re
+with open("index.html", "r", encoding="utf-8") as f:
+    html = f.read()
+
+new_banner = '''<div id="comm-hours-banner" style="background:#1b2a4a;color:#f7f1e6;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.45;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center">
+          <span id="ht-hours"><b>High Tide Bar & Grill</b> · Poolside · Wed–Sun · open 11am</span>
+          <span id="cafe-hours"><b>Capri Club Cafe</b> · Coffee & light bites · Daily · 8am–2pm</span>
+          <span id="wl-hours" style="opacity:.85"><b>Waterline</b> · check notices for status</span>
+          <span style="opacity:.75;font-size:12px">Updated from TownSq / Beach Talk</span>
+        </div>'''
+
+if 'id="ht-hours"' not in html:
+    html = re.sub(r'<div id="comm-hours-banner".*?</div>', new_banner, html, count=1, flags=re.DOTALL)
+    print("Banner patched")
+else:
+    print("Banner already updated")
+
+loader = '''
+<script>
+(function(){
+  fetch("hours.json?cb=" + Date.now()).then(r => r.ok ? r.json() : null).then(h => {
+    if (!h || !h.venues) return;
+    var ht = document.getElementById("ht-hours");
+    var cafe = document.getElementById("cafe-hours");
+    var wl = document.getElementById("wl-hours");
+    function fmt(v) {
+      if (!v) return "";
+      var days = v.days ? v.days + " · " : "";
+      var reg = v.regular || "";
+      var hol = v.holiday ? " <span style=\"opacity:.8;font-size:12px\">("+v.holiday+")</span>" : "";
+      return "<b>" + (v.name||"") + "</b> · " + (v.location||"") + " · " + days + reg + hol;
+    }
+    if (ht && h.venues.highTide) ht.innerHTML = fmt(h.venues.highTide);
+    if (cafe && h.venues.capriCafe) cafe.innerHTML = fmt(h.venues.capriCafe);
+    if (wl && h.venues.waterline) wl.innerHTML = fmt(h.venues.waterline);
+  }).catch(() => {});
+})();
+</script>
+'''
+
+if 'v.holiday' not in html:
+    if '</body>' in html:
+        html = html.replace('</body>', loader + '\n</body>', 1)
+        print("Loader added")
+    else:
+        html += loader
+        print("Loader appended")
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html)
+print("Done")
+PY
 
       - name: Commit changes
         run: |
