@@ -13,21 +13,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Fetch listings
+      - name: Fetch listings with full photos
         run: |
           python3 << 'PY'
-import json, re, urllib.request
+import json, re, urllib.request, time
 from datetime import datetime, timezone
 
-URL = "https://www.ltrhomes.com/englewood-fl/beachwalk-by-manasota-key/listings"
+LIST_URL = "https://www.ltrhomes.com/englewood-fl/beachwalk-by-manasota-key/listings"
 
 def fetch(u):
-    req = urllib.request.Request(u, headers={
-      "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-    })
-    with urllib.request.urlopen(req, timeout=30) as r:
-      return r.read().decode("utf-8", errors="ignore")
+    try:
+        req = urllib.request.Request(u, headers={
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+        })
+        with urllib.request.urlopen(req, timeout=25) as r:
+          return r.read().decode("utf-8", errors="ignore")
+    except Exception as e:
+        print(f"fetch failed {u}: {e}")
+        return ""
 
 def key_of(addr):
     return re.sub(r"[^a-z0-9]", "", (addr or "").lower())[:28]
@@ -43,14 +47,34 @@ def parse_float(s):
     except:
       return 0.0
 
-html = fetch(URL)
+def extract_photos(html):
+    if not html:
+      return []
+    urls = re.findall(r'(https://mlsgrid-ltrhomes\.b-cdn\.net/images/[^"\'\s]+\.(?:jpg|jpeg|webp|png))', html, re.I)
+    # also catch relative or other CDN patterns if present
+    urls += re.findall(r'(https://[^"\'\s]+\.(?:jpg|jpeg|webp|png))', html, re.I)
+    # unique, keep order, filter obvious non-property images
+    seen, out = set(), []
+    for u in urls:
+      if u in seen: continue
+      if any(x in u.lower() for x in ["logo", "icon", "pixel", "1x1", "spacer"]):
+        continue
+      seen.add(u)
+      out.append(u)
+    return out
+
+html = fetch(LIST_URL)
+if not html:
+    print("list page failed; aborting")
+    raise SystemExit(1)
 
 addr_matches = re.findall(r'(\d{3,5}\s+[A-Za-z0-9\s]+(?:Dr|Ct|Ave|Rd|Way|St|Ln|Blvd|Pl),\s*Englewood,\s*FL\s*34223)', html)
 alts = re.findall(r'alt="(\d{3,5}\s+[^"]{5,80})"', html)
 addresses = list(dict.fromkeys(addr_matches + [a.strip() for a in alts if "Englewood" in a or True]))
 
-imgs = re.findall(r'(https://mlsgrid-ltrhomes\.b-cdn\.net/images/[^"\']+\.(?:jpg|jpeg|webp|png))', html, re.I)
-imgs = list(dict.fromkeys(imgs))
+# Collect any detail-page links from the list HTML
+detail_links = re.findall(r'href="([^"]*(?:listing|property|mls)[^"]*)"', html, re.I)
+detail_links = [l if l.startswith("http") else "https://www.ltrhomes.com" + l for l in detail_links]
 
 try:
     with open("listings.json") as f:
@@ -61,7 +85,6 @@ except Exception:
 prior = {key_of(x.get("addr")): x for x in old_list if key_of(x.get("addr"))}
 
 listings, seen = [], set()
-img_idx = 0
 
 for addr in addresses:
     if not addr or "Englewood" not in addr:
@@ -72,7 +95,7 @@ for addr in addresses:
     seen.add(key)
 
     pos = html.find(addr)
-    window = html[max(0, pos-800):pos+800] if pos >= 0 else ""
+    window = html[max(0, pos-1200):pos+1200] if pos >= 0 else ""
 
     prev = prior.get(key) or {}
 
@@ -99,32 +122,47 @@ for addr in addresses:
     mls_m = re.search(r'MLS#\s*([A-Z0-9]+)', window)
     mls = mls_m.group(1) if mls_m else (prev.get("mls") or "")
 
-    # --- PHOTO PRESERVATION ---
-    # Always keep prior photos if they exist and are non-empty.
-    # Only replace if the new scrape finds MORE photos for this listing than we already have.
+    # --- FULL PHOTO COLLECTION ---
     prior_photos = list(prev.get("photos") or [])
     prior_img = prev.get("img") or ""
     if prior_img and prior_img not in prior_photos:
       prior_photos.insert(0, prior_img)
 
-    new_photos = []
-    # Try to find images near this listing in the HTML window
-    window_imgs = re.findall(r'(https://mlsgrid-ltrhomes\.b-cdn\.net/images/[^"\']+\.(?:jpg|jpeg|webp|png))', window, re.I)
-    if window_imgs:
-      new_photos = list(dict.fromkeys(window_imgs))
-    elif img_idx < len(imgs):
-      # Fallback: take next available global image only if we have no prior photos
-      if not prior_photos:
-        new_photos = [imgs[img_idx]]
-        img_idx += 1
+    # Photos from list page window
+    list_photos = extract_photos(window)
 
-    # Decide final photos: keep prior unless new has strictly more
-    if len(new_photos) > len(prior_photos):
-      photos = new_photos
-      img = photos[0] if photos else ""
+    # Try detail page for this listing
+    detail_photos = []
+    detail_candidates = []
+    # links near this address
+    nearby_hrefs = re.findall(r'href="([^"]+)"', window)
+    for h in nearby_hrefs:
+      if any(x in h.lower() for x in ["listing", "property", "mls", mls.lower() if mls else ""]):
+        detail_candidates.append(h if h.startswith("http") else "https://www.ltrhomes.com" + h)
+    # common MLS-based patterns
+    if mls:
+      detail_candidates += [
+        f"https://www.ltrhomes.com/listing/{mls}",
+        f"https://www.ltrhomes.com/property/{mls}",
+        f"https://www.ltrhomes.com/englewood-fl/{mls}",
+      ]
+    # try a few candidates
+    for cand in detail_candidates[:4]:
+      dhtml = fetch(cand)
+      if dhtml and len(dhtml) > 500:
+        detail_photos = extract_photos(dhtml)
+        if detail_photos:
+          print(f"detail photos for {addr}: {len(detail_photos)} from {cand}")
+          break
+      time.sleep(0.4)
+
+    # Combine: prefer detail page photos if richer, else list, else prior
+    candidates = detail_photos or list_photos
+    if len(candidates) > len(prior_photos):
+      photos = candidates
     else:
       photos = prior_photos
-      img = prior_img or (photos[0] if photos else "")
+    img = photos[0] if photos else prior_img
 
     # Prefer richer prior data if new scrape is thin
     if not beds and prev.get("beds"):
@@ -158,7 +196,7 @@ for addr in addresses:
       "history": prev.get("history") or []
     })
 
-print(f"parsed {len(listings)} from LTR (addresses found: {len(addresses)})")
+print(f"parsed {len(listings)} from LTR")
 
 # Safety: if scrape is too thin, keep prior entirely
 old_with_img = sum(1 for x in old_list if x.get("img"))
@@ -172,7 +210,7 @@ elif new_with_img < old_with_img - 2 and old_with_img >= 8:
 
 out = {
     "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "source": "LTR Homes active MLS (full card parse)",
+    "source": "LTR Homes active MLS (list + detail pages)",
     "listings": listings
 }
 with open("listings.json", "w") as f:
@@ -184,5 +222,5 @@ PY
           git config user.name "listings-bot"
           git config user.email "bot@local"
           git add listings.json
-          git diff --cached --quiet || git commit -m "listings: daily refresh (preserve photos)"
+          git diff --cached --quiet || git commit -m "listings: daily refresh with full photo galleries"
           git push
