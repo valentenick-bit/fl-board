@@ -14,11 +14,17 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Restore index.html from v1995 (restaurant ratings + priceLevel)
+      - name: Restore index.html and set paused default
         run: |
           git checkout 47524058c0c8abf49e394389f2caa6c852413d5f -- index.html
+          # Apply paused-as-default and bump version
+          sed -i 's/window.BOARD_VER = 1995;/window.BOARD_VER = 1997;/' index.html || true
+          sed -i 's/window.BOARD_VER = 1996;/window.BOARD_VER = 1997;/' index.html || true
+          sed -i 's/try { localStorage.setItem("bw-paused", "0"); } catch (eBootP) {}/try { localStorage.setItem("bw-paused", "1"); } catch (eBootP) {}/' index.html
+          sed -i 's/window.__paused = false;/window.__paused = true;/' index.html
+          sed -i 's/window.__holdPage = false;/window.__holdPage = true;/' index.html
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add index.html
-          git commit -m "Restore index.html to v1995 (latest: restaurant ratings by name + priceLevel)" || echo "No changes"
+          git commit -m "Restore index.html and default to paused rotation (v1997)" || echo "No changes"
           git push
