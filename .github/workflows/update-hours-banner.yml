@@ -1,0 +1,58 @@
+name: Update HOA hours banner
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch banner and bump version
+        run: |
+          python3 << 'PY'
+          with open("index.html") as f:
+              html = f.read()
+          old = '''        <div id="comm-hours-banner" style="background:#1b2a4a;color:#f7f1e6;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.45;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center">
+            <span><b>High Tide Bar & Grill</b> · Poolside · typically 11am–8/9pm</span>
+            <span><b>Capri Club Cafe</b> · Coffee & light bites · typically 8am–2pm</span>
+            <span style="opacity:.75;font-size:12px">Hours from Beach Talk & resident notes · check High Tide for specials</span>
+          </div>'''
+          new = '''        <div id="comm-hours-banner" style="background:#1b2a4a;color:#f7f1e6;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;line-height:1.45;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center">
+            <span id="ht-hours"><b>High Tide Bar & Grill</b> · Poolside · loading…</span>
+            <span id="cafe-hours"><b>Capri Club Cafe</b> · Coffee & light bites · loading…</span>
+            <span id="hours-note" style="opacity:.75;font-size:12px">Hours from Beach Talk & resident notes</span>
+          </div>
+          <script>
+          (function(){
+            fetch("hours.json?cb="+Date.now()).then(function(r){return r.json();}).then(function(h){
+              var v = h.venues || {};
+              var ht = v.highTide || {};
+              var cf = v.capriCafe || {};
+              var htEl = document.getElementById("ht-hours");
+              var cfEl = document.getElementById("cafe-hours");
+              var note = document.getElementById("hours-note");
+              if (htEl && ht.name) {
+                htEl.innerHTML = "<b>" + (ht.name||"High Tide") + "</b> · " + (ht.location||"Poolside") + " · " + (ht.days||"") + " · " + (ht.regular||"") + (ht.happyHour ? " · HH " + ht.happyHour : "") + (ht.holiday ? " · " + ht.holiday : "");
+              }
+              if (cfEl && cf.name) {
+                cfEl.innerHTML = "<b>" + (cf.name||"Capri Club Cafe") + "</b> · " + (cf.location||"Coffee & light bites") + " · " + (cf.days||"") + " · " + (cf.regular||"") + (cf.holiday ? " · " + cf.holiday : "");
+              }
+              if (note) note.textContent = (h.source || "Hours from Beach Talk & resident notes") + (ht.notes ? " · " + ht.notes : "");
+            }).catch(function(){});
+          })();
+          </script>'''
+          if old in html:
+              html = html.replace(old, new, 1)
+              html = html.replace("window.BOARD_VER = 1997;", "window.BOARD_VER = 1998;")
+              with open("index.html", "w") as f:
+                  f.write(html)
+              print("patched")
+          else:
+              print("banner not found or already updated")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet || git commit -m "HOA hours banner now loads full weekly and holiday hours from hours.json (v1998)"
+          git push
