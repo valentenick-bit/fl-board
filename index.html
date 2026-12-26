@@ -5052,11 +5052,32 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
         </div>
         <script>
         (function(){
+          var FALLBACK = {
+            "updated": "2026-12-26T15:06:00Z",
+            "venues": {
+              "highTide": {
+                "name": "High Tide Bar & Grill",
+                "location": "Poolside",
+                "days": "Wed–Sun",
+                "regular": "open 11am, typically to 8–9pm or later",
+                "happyHour": "3–6pm",
+                "holiday": "Dec 24: 11am–3pm · Dec 25: Closed · Dec 31: 11am–Midnight · Jan 1: Closed"
+              },
+              "capriCafe": {
+                "name": "Capri Club Cafe",
+                "location": "Coffee & light bites",
+                "days": "Mon–Fri",
+                "regular": "8am–2pm",
+                "holiday": "Dec 24: 8am–2pm · Dec 25: Closed · Dec 31: 8am–2pm · Jan 1: Closed",
+                "notes": "Closed on weekends"
+              }
+            }
+          };
           function setHours(h) {
             var ht = document.getElementById('ht-hours');
             var cafe = document.getElementById('cafe-hours');
             var note = document.getElementById('hours-note');
-            if (!h || !h.venues) return;
+            if (!h || !h.venues) h = FALLBACK;
             var v = h.venues;
             if (ht && v.highTide) {
               var t = v.highTide;
@@ -5076,11 +5097,15 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
             if (note) {
               var parts = [];
               if (h.updated) parts.push('Updated ' + h.updated.slice(0,10));
-              if (v.capriCafe && v.capriCafe.notes) parts.push(v.capriCafe.notes.split('.')[0]);
+              if (v.capriCafe && v.capriCafe.notes) parts.push(v.capriCafe.notes);
               note.textContent = parts.join(' · ') || 'Hours from Beach Talk & resident notes';
             }
           }
-          fetch('hours.json?t=' + Date.now()).then(function(r){ return r.json(); }).then(setHours).catch(function(){});
+          // Try fetch first (if Worker ever serves the file), else use inline
+          fetch('hours.json?t=' + Date.now()).then(function(r){
+            if (!r.ok || (r.headers.get('content-type')||'').indexOf('json') === -1) throw new Error('not json');
+            return r.json();
+          }).then(setHours).catch(function(){ setHours(FALLBACK); });
         })();
         </script>
         <p class="comm-off" id="comm-off" hidden>Set Account community to BeachWalk by Manasota Key to see HOA mail from TownSq.</p>
@@ -6543,7 +6568,7 @@ html.dark .metric-spark svg path { stroke:#e0c27a; }
   </div>
   <script>
 
-    window.BOARD_VER = 1998;
+    window.BOARD_VER = 1999;
 
     function defer(fn, ms) {
       if (window.requestIdleCallback) requestIdleCallback(function () { setTimeout(fn, ms || 0); }, { timeout: 2000 });
