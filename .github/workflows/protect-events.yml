@@ -16,28 +16,39 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 10
-      - name: Check and restore if wiped
+          fetch-depth: 15
+      - name: Check and restore if wiped or invalid
         run: |
           python3 << 'PY2'
-          import json, subprocess
+          import json, subprocess, os
           
-          def count_events(filename):
+          def is_valid(filename):
               try:
                   with open(filename) as f:
-                      data = json.load(f)
-                  return len(data.get('events', []))
-              except:
-                  return 0
+                      raw = f.read().strip()
+                  if not raw or len(raw) < 40:
+                      return False, 0
+                  up = raw.upper()
+                  if 'PLACEHOLDER' in up or 'REAL CONTENT' in up:
+                      return False, 0
+                  data = json.loads(raw)
+                  if not isinstance(data, dict) or not isinstance(data.get('events'), list):
+                      return False, 0
+                  return True, len(data['events'])
+              except Exception:
+                  return False, 0
           
           def get_best_prev(filename):
               best_count = 0
               best_commit = None
-              for i in range(1, 10):
+              for i in range(1, 12):
                   try:
                       result = subprocess.run(['git', 'show', f'HEAD~{i}:{filename}'], capture_output=True, text=True)
                       if result.returncode == 0:
-                          data = json.loads(result.stdout)
+                          raw = result.stdout.strip()
+                          if not raw or 'PLACEHOLDER' in raw.upper() or 'REAL CONTENT' in raw.upper():
+                              continue
+                          data = json.loads(raw)
                           count = len(data.get('events', []))
                           if count > best_count:
                               best_count = count
@@ -46,17 +57,44 @@ jobs:
                       pass
               return best_count, best_commit
           
-          for fname in ['events-06074.json', 'events-34223.json']:
-              current = count_events(fname)
+          files = [
+              'events-06074.json', 'events-34223.json',
+              'events-06074-week1.json', 'events-06074-week2.json', 'events-06074-week3.json', 'events-06074-week4.json',
+              'events-34223-week1.json', 'events-34223-week2.json', 'events-34223-week3.json', 'events-34223-week4.json'
+          ]
+          restored = []
+          for fname in files:
+              if not os.path.exists(fname):
+                  continue
+              valid, current = is_valid(fname)
               prev_count, prev_commit = get_best_prev(fname)
-              print(f"{fname}: current={current}, best_prev={prev_count} from {prev_commit}")
+              print(f"{fname}: valid={valid} current={current} best_prev={prev_count} from {prev_commit}")
               
-              if current < 25 and prev_count >= 30:
-                  print(f"WIPE DETECTED on {fname}. Restoring from {prev_commit}.")
+              should_restore = False
+              reason = ""
+              if not valid and prev_count >= 5:
+                  should_restore = True
+                  reason = "invalid or placeholder"
+              elif current < 5 and prev_count >= 10:
+                  should_restore = True
+                  reason = f"wiped to {current}"
+              elif fname.endswith('.json') and not fname.endswith('-week1.json') and not fname.endswith('-week2.json') and not fname.endswith('-week3.json') and not fname.endswith('-week4.json'):
+                  # main file: also protect against big shrinks
+                  if prev_count >= 30 and current < prev_count * 0.6:
+                      should_restore = True
+                      reason = f"shrunk from {prev_count} to {current}"
+              
+              if should_restore and prev_commit:
+                  print(f"RESTORING {fname} ({reason}) from {prev_commit}")
                   subprocess.run(['git', 'checkout', prev_commit, '--', fname])
-                  subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'])
-                  subprocess.run(['git', 'config', 'user.email', 'github-actions[bot]@users.noreply.github.com'])
-                  subprocess.run(['git', 'add', fname])
-                  subprocess.run(['git', 'commit', '-m', f'Restore {fname} (was wiped to {current}, had {prev_count})'])
-                  subprocess.run(['git', 'push'])
+                  restored.append(fname)
+          
+          if restored:
+              subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'])
+              subprocess.run(['git', 'config', 'user.email', 'github-actions[bot]@users.noreply.github.com'])
+              subprocess.run(['git', 'add'] + restored)
+              subprocess.run(['git', 'commit', '-m', 'Protect: restore wiped or placeholder events files'])
+              subprocess.run(['git', 'push'])
+          else:
+              print("No restores needed")
           PY2
