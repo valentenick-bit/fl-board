@@ -37,11 +37,15 @@ jobs:
               try:
                   with open(path) as f:
                       raw = f.read().strip()
-                  if not raw or 'PLACEHOLDER' in raw.upper() or raw.startswith('PLACEHOLDER'):
-                      print(f"Skipping placeholder or empty: {path}")
+                  if not raw or len(raw) < 40:
+                      print(f"Skipping empty or too short: {path}")
+                      return False
+                  up = raw.upper()
+                  if 'PLACEHOLDER' in up or 'REAL CONTENT' in up or raw.startswith('{') is False:
+                      print(f"Skipping placeholder or non-JSON: {path}")
                       return False
                   data = json.loads(raw)
-                  if not isinstance(data, dict) or 'events' not in data:
+                  if not isinstance(data, dict) or not isinstance(data.get('events'), list):
                       print(f"Skipping invalid structure: {path}")
                       return False
                   return True
@@ -90,6 +94,16 @@ jobs:
                   "events": unique
               }
               out_path = f"events-{zip_code}.json"
+              # Refuse to shrink the main file when week files are incomplete
+              existing = 0
+              try:
+                  with open(out_path) as ef:
+                      existing = len(json.load(ef).get('events', []))
+              except Exception:
+                  existing = 0
+              if existing >= 30 and len(unique) < existing * 0.7:
+                  print(f"REFUSING to shrink {out_path}: new={len(unique)} existing={existing}. Week files incomplete.")
+                  return
               with open(out_path, "w") as f:
                   json.dump(out, f, indent=2)
               print(f"Wrote {out_path} with {len(unique)} events from {len(valid_files)} valid week files (skipped {len(week_files)-len(valid_files)})")
